@@ -37,4 +37,14 @@ class UserProfileModel extends Model
     {
         return $this->where('user_id', $userId)->first();
     }
+    public function countActiveByTeam(): array
+    {
+        $rows = $this->select('team_id, COUNT(*) as total')
+            ->where('is_active', 1)
+            ->where('team_id IS NOT NULL')
+            ->groupBy('team_id')
+            ->findAll();
+
+        return array_column($rows, 'total', 'team_id');
+    }
 }

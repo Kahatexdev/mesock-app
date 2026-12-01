@@ -92,13 +92,25 @@
         </div>
     </div>
 </div>
+<?php if ($showLeaveWidget) : ?>
+    <?php if ($pendingLeaves > 0) : ?>
+        <div class="alert alert-warning text-white d-flex justify-content-between align-items-center">
+            <span><b><?= $pendingLeaves ?></b> catatan cuti menunggu keputusan.</span>
+            <a href="<?= site_url('leaves?status=pending') ?>" class="btn btn-sm btn-light mb-0">Tinjau</a>
+        </div>
+    <?php endif; ?>
 
+    <div class="mb-4">
+        <?= view('leaves/_off_summary', ['offList' => $offToday, 'date' => date('Y-m-d'), 'teamSizes' => $teamSizes, 'showDatePicker' => false]) ?>
+    </div>
+<?php endif; ?>
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h6 class="mb-0">Kanban Board</h6>
     <button class="btn btn-sm bg-gradient-primary mb-0" data-bs-toggle="modal" data-bs-target="#quickCreateModal">
         <i class="ni ni-fat-add me-1"></i> Project Baru
     </button>
 </div>
+
 
 <div class="d-flex overflow-auto pb-3" style="gap: 1rem;">
     <?php foreach ($statuses as $status) : ?>

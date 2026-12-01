@@ -11,7 +11,7 @@ class TeamModel extends Model
     protected $useAutoIncrement = true;
     protected $returnType       = 'array';
 
-    protected $allowedFields = ['name', 'code', 'description', 'color', 'sort_order', 'is_active'];
+    protected $allowedFields = ['name', 'code', 'description', 'color', 'sort_order', 'is_active', 'max_leave_per_day'];
 
     protected $useTimestamps = true;
     protected $dateFormat    = 'datetime';

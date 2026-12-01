@@ -50,6 +50,8 @@
                                         <span class="ms-1"><?= esc($row[$field['name']] ?? '-') ?></span>
                                     <?php elseif ($field['type'] === 'switch') : ?>
                                         <?= ! empty($row[$field['name']]) ? '<span class="badge bg-gradient-success">Aktif</span>' : '<span class="badge bg-gradient-secondary">Nonaktif</span>' ?>
+                                    <?php elseif ($field['type'] === 'select') : ?>
+                                        <?= esc($field['options'][$row[$field['name']] ?? ''] ?? '-') ?>
                                     <?php else : ?>
                                         <?= esc($row[$field['name']] ?? '-') ?>
                                     <?php endif; ?>

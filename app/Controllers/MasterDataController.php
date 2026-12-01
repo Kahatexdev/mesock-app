@@ -8,7 +8,9 @@ use App\Models\PriorityModel;
 use App\Models\ProjectCategoryModel;
 use App\Models\ProjectStatusModel;
 use App\Models\TeamModel;
+use App\Models\LeaveTypeModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
+use App\Models\EmployeeModel;
 
 class MasterDataController extends BaseController
 {
@@ -25,6 +27,7 @@ class MasterDataController extends BaseController
                     ['name' => 'color', 'label' => 'Warna', 'type' => 'color'],
                     ['name' => 'sort_order', 'label' => 'Urutan', 'type' => 'number'],
                     ['name' => 'is_active', 'label' => 'Aktif', 'type' => 'switch'],
+                    ['name' => 'max_leave_per_day', 'label' => 'Maks. Cuti Bersamaan', 'type' => 'number_nullable'],
                 ],
             ],
             'areas' => [
@@ -76,9 +79,30 @@ class MasterDataController extends BaseController
                     ['name' => 'color', 'label' => 'Warna', 'type' => 'color'],
                 ],
             ],
+            'leave-types' => [
+                'label'  => 'Jenis Cuti',
+                'model'  => LeaveTypeModel::class,
+                'fields' => [
+                    ['name' => 'name', 'label' => 'Nama Jenis', 'type' => 'text', 'required' => true],
+                    ['name' => 'color', 'label' => 'Warna', 'type' => 'color'],
+                    ['name' => 'is_active', 'label' => 'Aktif', 'type' => 'switch'],
+                ],
+            ],
+            'employees' => [
+                'label'  => 'Karyawan',
+                'model'  => EmployeeModel::class,
+                'fields' => [
+                    ['name' => 'name', 'label' => 'Nama Karyawan', 'type' => 'text', 'required' => true],
+                    ['name' => 'team_id', 'label' => 'Tim', 'type' => 'select', 'options' => $this->teamOptions()],
+                    ['name' => 'is_active', 'label' => 'Aktif', 'type' => 'switch'],
+                ],
+            ],
         ];
     }
-
+    private function teamOptions(): array
+    {
+        return array_column((new TeamModel())->where('is_active', 1)->orderBy('name', 'ASC')->findAll(), 'name', 'id');
+    }
     private function getConfigOrFail(string $type): array
     {
         $config = $this->config();
@@ -102,6 +126,8 @@ class MasterDataController extends BaseController
                 $data[$field['name']] = $value ? 1 : 0;
             } elseif ($field['type'] === 'number') {
                 $data[$field['name']] = ($value === null || $value === '') ? 1 : (int) $value;
+            } elseif ($field['type'] === 'number_nullable' || $field['type'] === 'select') {
+                $data[$field['name']] = ($value === null || $value === '') ? null : (int) $value;
             } else {
                 $data[$field['name']] = $value;
             }
@@ -204,9 +230,12 @@ class MasterDataController extends BaseController
         $modelClass = $config['model'];
         $model      = new $modelClass();
 
-        $model->delete($id);
-
-        session()->setFlashdata('success', $config['label'] . ' berhasil dihapus.');
+        try {
+            $model->delete($id);
+            session()->setFlashdata('success', $config['label'] . ' berhasil dihapus.');
+        } catch (\Throwable $e) {
+            session()->setFlashdata('error', 'Data ini masih dipakai di data lain, jadi nggak bisa dihapus. Nonaktifkan aja kalau ada switch "Aktif".');
+        }
 
         return redirect()->to('/master/' . $type);
     }
