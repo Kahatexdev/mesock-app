@@ -213,36 +213,127 @@ class LeaveController extends BaseController
 
     public function calendar()
     {
-        $teamId = service('request')->getGet('team_id') ?: null;
+        $request = service('request');
+        $teamId  = $request->getGet('team_id') ?: null;
+        $date    = (string) $request->getGet('date');
 
-        $rows = (new LeaveRequestModel())->getInRange(
+        $initialDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? $date : null;
+
+        $teams = (new TeamModel())->where('is_active', 1)->orderBy('name', 'ASC')->findAll();
+
+        $employeeQuery = (new EmployeeModel())->where('is_active', 1);
+
+        if ($teamId) {
+            $employeeQuery->where('team_id', (int) $teamId);
+        }
+
+        $employees = $employeeQuery->orderBy('name', 'ASC')->findAll();
+
+        $teamRows = [];
+
+        foreach ($teams as $t) {
+            if ($teamId && (int) $t['id'] !== (int) $teamId) {
+                continue;
+            }
+
+            $teamRows[] = [
+                'id'    => (int) $t['id'],
+                'name'  => $t['name'],
+                'color' => $t['color'] ?: '#8392AB',
+                'max'   => $t['max_leave_per_day'] !== null ? (int) $t['max_leave_per_day'] : null,
+            ];
+        }
+
+        $empRows   = [];
+        $hasNoTeam = false;
+
+        foreach ($employees as $e) {
+            $tid = $e['team_id'] !== null ? (int) $e['team_id'] : 0;
+
+            if ($tid === 0) {
+                $hasNoTeam = true;
+            }
+
+            $empRows[] = [
+                'id'      => (int) $e['id'],
+                'name'    => $e['name'],
+                'team_id' => $tid,
+                'off'     => $e['weekly_off_day'] !== null ? (int) $e['weekly_off_day'] : null,
+            ];
+        }
+
+        if ($hasNoTeam) {
+            $teamRows[] = ['id' => 0, 'name' => 'Tanpa Tim', 'color' => '#8392AB', 'max' => null];
+        }
+
+        $leaveRows = (new LeaveRequestModel())->getInRange(
             date('Y-m-d', strtotime('-12 months')),
             date('Y-m-d', strtotime('+12 months')),
             ['approved', 'pending'],
             $teamId ? (int) $teamId : null
         );
 
-        $events = [];
+        $leaves = array_map(static fn($r) => [
+            'id'     => (int) $r['id'],
+            'emp'    => (int) $r['employee_id'],
+            'type'   => (int) $r['leave_type_id'],
+            'start'  => $r['start_date'],
+            'end'    => $r['end_date'],
+            'status' => $r['status'],
+        ], $leaveRows);
 
-        foreach ($rows as $r) {
-            $pending = $r['status'] === 'pending';
-
-            $events[] = [
-                'id'    => $r['id'],
-                'title' => ($r['fullname'] ?? '-') . ' - ' . ($r['type_name'] ?? '') . ($pending ? ' (menunggu)' : ''),
-                'start' => $r['start_date'],
-                'end'   => date('Y-m-d', strtotime($r['end_date'] . ' +1 day')), // end di FullCalendar itu exclusive
-                'color' => $pending ? '#8392AB' : ($r['type_color'] ?? '#5E72E4'),
-                'url'   => site_url('leaves/' . $r['id']),
-            ];
-        }
+        $types = array_map(static fn($t) => [
+            'id'    => (int) $t['id'],
+            'name'  => $t['name'],
+            'color' => $t['color'],
+        ], (new LeaveTypeModel())->orderBy('id', 'ASC')->findAll());
 
         return view('leaves/calendar', [
             'title'          => 'Kalender Cuti',
-            'events'         => $events,
-            'teams'          => (new TeamModel())->where('is_active', 1)->findAll(),
-            'types'          => (new LeaveTypeModel())->where('is_active', 1)->findAll(),
+            'payload'        => ['teams' => $teamRows, 'employees' => $empRows, 'leaves' => $leaves, 'types' => $types],
+            'teams'          => $teams,
             'selectedTeamId' => $teamId,
+            'initialDate'    => $initialDate,
+        ]);
+    }
+
+    public function offDays()
+    {
+        $teams     = (new TeamModel())->where('is_active', 1)->orderBy('name', 'ASC')->findAll();
+        $employees = (new EmployeeModel())->where('is_active', 1)->orderBy('name', 'ASC')->findAll();
+
+        $blank     = static fn() => [1 => [], 2 => [], 3 => [], 4 => [], 5 => [], 6 => [], 0 => [], 'none' => []];
+        $dayTotals = [1 => 0, 2 => 0, 3 => 0, 4 => 0, 5 => 0, 6 => 0, 0 => 0, 'none' => 0];
+
+        $rows = [];
+
+        foreach ($teams as $t) {
+            $rows[(int) $t['id']] = ['name' => $t['name'], 'days' => $blank(), 'total' => 0];
+        }
+
+        $rows[0] = ['name' => 'Tanpa Tim', 'days' => $blank(), 'total' => 0];
+
+        foreach ($employees as $e) {
+            $tid = (int) ($e['team_id'] ?? 0);
+
+            if (! isset($rows[$tid])) {
+                continue; // tim nonaktif
+            }
+
+            $key = $e['weekly_off_day'] === null ? 'none' : (int) $e['weekly_off_day'];
+
+            $rows[$tid]['days'][$key][] = $e['name'];
+            $rows[$tid]['total']++;
+            $dayTotals[$key]++;
+        }
+
+        $rows = array_filter($rows, static fn($r) => $r['total'] > 0);
+
+        return view('leaves/off_days', [
+            'title'      => 'Jadwal Libur',
+            'rows'       => $rows,
+            'dayTotals'  => $dayTotals,
+            'grandTotal' => array_sum($dayTotals),
         ]);
     }
 }

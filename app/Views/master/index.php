@@ -18,9 +18,14 @@
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h6 class="mb-0"><?= esc($label) ?></h6>
-        <a href="<?= site_url('master/' . $type . '/create') ?>" class="btn btn-sm bg-gradient-primary mb-0">
-            <i class="ni ni-fat-add me-1"></i> Tambah
-        </a>
+        <div>
+            <?php if ($type === 'employees') : ?>
+                <a href="<?= site_url('master/employees/bulk') ?>" class="btn btn-sm btn-outline-primary mb-0 me-1">Tambah Banyak</a>
+            <?php endif; ?>
+            <a href="<?= site_url('master/' . $type . '/create') ?>" class="btn btn-sm bg-gradient-primary mb-0">
+                <i class="ni ni-fat-add me-1"></i> Tambah
+            </a>
+        </div>
     </div>
     <div class="card-body px-0 pt-0 pb-2">
         <div class="table-responsive p-0">

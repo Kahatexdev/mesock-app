@@ -8,6 +8,9 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h6 class="mb-0">Cuti & Izin</h6>
     <div>
+        <a href="<?= site_url('leaves/off-days') ?>" class="btn btn-sm btn-outline-secondary mb-0 me-1">
+            <i class="ni ni-calendar-grid-58 me-1"></i> Jadwal Libur
+        </a>
         <a href="<?= site_url('leaves/calendar') ?>" class="btn btn-sm btn-outline-primary mb-0 me-1">
             <i class="ni ni-calendar-grid-58 me-1"></i> Kalender
         </a>

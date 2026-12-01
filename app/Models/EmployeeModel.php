@@ -11,7 +11,7 @@ class EmployeeModel extends Model
     protected $useAutoIncrement = true;
     protected $returnType       = 'array';
 
-    protected $allowedFields = ['name', 'team_id', 'is_active'];
+    protected $allowedFields = ['name', 'team_id', 'weekly_off_day', 'is_active'];
 
     protected $useTimestamps = true;
     protected $dateFormat    = 'datetime';
