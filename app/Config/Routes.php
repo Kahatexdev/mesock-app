@@ -69,6 +69,8 @@ $routes->group('', ['filter' => 'session'], static function ($routes) {
         $routes->get('(:segment)/(:num)/edit', 'MasterDataController::edit/$1/$2');
         $routes->post('(:segment)/(:num)/update', 'MasterDataController::update/$1/$2');
         $routes->post('(:segment)/(:num)/delete', 'MasterDataController::delete/$1/$2');
+        $routes->get('employees/bulk', 'EmployeeController::bulk');
+        $routes->post('employees/bulk', 'EmployeeController::bulkStore');
     });
 
     $routes->group('users', ['filter' => 'teamaccess'], static function ($routes) {
@@ -100,5 +102,6 @@ $routes->group('', ['filter' => 'session'], static function ($routes) {
         $routes->post('(:num)/approve', 'LeaveController::approve/$1');
         $routes->post('(:num)/reject', 'LeaveController::reject/$1');
         $routes->post('(:num)/cancel', 'LeaveController::cancel/$1');
+        $routes->get('off-days', 'LeaveController::offDays');
     });
 });

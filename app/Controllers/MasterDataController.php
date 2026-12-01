@@ -95,6 +95,7 @@ class MasterDataController extends BaseController
                     ['name' => 'name', 'label' => 'Nama Karyawan', 'type' => 'text', 'required' => true],
                     ['name' => 'team_id', 'label' => 'Tim', 'type' => 'select', 'options' => $this->teamOptions()],
                     ['name' => 'is_active', 'label' => 'Aktif', 'type' => 'switch'],
+                    ['name' => 'weekly_off_day', 'label' => 'Hari Libur', 'type' => 'select', 'options' => $this->dayOptions()],
                 ],
             ],
         ];
@@ -102,6 +103,10 @@ class MasterDataController extends BaseController
     private function teamOptions(): array
     {
         return array_column((new TeamModel())->where('is_active', 1)->orderBy('name', 'ASC')->findAll(), 'name', 'id');
+    }
+    private function dayOptions(): array
+    {
+        return [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 0 => 'Minggu'];
     }
     private function getConfigOrFail(string $type): array
     {
