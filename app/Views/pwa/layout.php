@@ -28,16 +28,27 @@ $isMe    = str_starts_with($path, 'cuti/profil');
     <link rel="stylesheet" href="<?= base_url('assets/css/pwa.css') ?>">
     <?= $this->renderSection('styles') ?>
 </head>
-<body class="pwa-app">
+<body class="pwa-app" data-sw-url="<?= base_url('sw.js') ?>" data-sw-scope="<?= rtrim(site_url('cuti'), '/') ?>">
 
 <div id="offline-banner" class="pwa-offline d-none">
     Kamu sedang offline. Sambungkan internet untuk melanjutkan.
 </div>
 
 <main class="pwa-shell">
+    <button type="button" id="pwa-refresh" class="pwa-update d-none">Versi baru tersedia — Muat ulang</button>
+
     <header class="pwa-header">
         <a class="pwa-brand" href="<?= site_url('cuti') ?>">ME Socks Cuti</a>
-        <span class="pwa-user"><?= esc($employee['name'] ?? (auth()->user()->username ?? '')) ?></span>
+        <span class="pwa-user">
+            <?php if (auth()->loggedIn()) : ?>
+                <?php $unreadNotifications = (new \App\Models\LeaveNotificationModel())->unreadCount((int) auth()->id()); ?>
+                <a class="pwa-notif-link" href="<?= site_url('cuti/notifikasi') ?>" aria-label="Notifikasi">
+                    <i class="ni ni-bell-55"></i>
+                    <?php if ($unreadNotifications > 0) : ?><span class="badge bg-gradient-primary"><?= (int) $unreadNotifications ?></span><?php endif; ?>
+                </a>
+            <?php endif; ?>
+            <?= esc($employee['name'] ?? (auth()->user()->username ?? '')) ?>
+        </span>
     </header>
 
     <?php if (session()->getFlashdata('success')) : ?>
@@ -71,14 +82,6 @@ $isMe    = str_starts_with($path, 'cuti/profil');
 </nav>
 
 <script src="<?= base_url('assets/js/pwa.js') ?>"></script>
-<script>
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        const scope = new URL('<?= site_url('cuti') ?>').pathname.replace(/\/$/, '');
-        navigator.serviceWorker.register('<?= base_url('sw.js') ?>', { scope }).catch(() => {});
-    });
-}
-</script>
 <?= $this->renderSection('scripts') ?>
 </body>
 </html>

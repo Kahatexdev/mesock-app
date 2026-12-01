@@ -21,7 +21,7 @@ class LeaveWorkflow
      *
      * @param array{employee_id:int, leave_type_id:int, start_date:string, end_date:string, reason?:string, attachment_path?:?string, attachment_mime?:?string, attachment_name?:?string} $data
      */
-    public function submit(array $data, int $requestedBy): int
+    public function submit(array $data, int $requestedBy, bool $autoApprove = false): int
     {
         $employeeId  = (int) ($data['employee_id'] ?? 0);
         $leaveTypeId = (int) ($data['leave_type_id'] ?? 0);
@@ -79,9 +79,14 @@ class LeaveWorkflow
             'end_date'       => $endDate,
             'effective_days' => $effectiveDays,
             'reason'         => $data['reason'] ?? null,
-            'status'         => 'pending',
+            'status'         => $autoApprove ? 'approved' : 'pending',
             'requested_by'   => $requestedBy,
         ];
+
+        if ($autoApprove) {
+            $payload['approved_by'] = $requestedBy;
+            $payload['approved_at'] = date('Y-m-d H:i:s');
+        }
 
         foreach (['attachment_path', 'attachment_mime', 'attachment_name'] as $field) {
             if (! empty($data[$field])) {
@@ -102,10 +107,24 @@ class LeaveWorkflow
 
         (new LeaveRequestLogModel())->record((int) $id, $requestedBy, 'submitted', null, 'pending', null);
 
+        if ($autoApprove) {
+            (new LeaveRequestLogModel())->record((int) $id, $requestedBy, 'approved', 'pending', 'approved', null);
+        }
+
         $db->transComplete();
 
         if (! $db->transStatus()) {
             throw new \RuntimeException('Gagal menyimpan pengajuan cuti.');
+        }
+
+        if (! $autoApprove) {
+            $this->notify(function () use ($leaveModel, $id, $requestedBy): void {
+                $row = $leaveModel->find($id);
+
+                if ($row !== null) {
+                    (new LeaveNotifier())->submitted($row, $requestedBy);
+                }
+            });
         }
 
         return (int) $id;
@@ -138,6 +157,22 @@ class LeaveWorkflow
             throw new \RuntimeException('Tidak dapat memproses pengajuan sendiri.');
         }
 
+        $employee = (new EmployeeModel())->find((int) $leave['employee_id']);
+
+        if (! $employee) {
+            throw new \RuntimeException('Karyawan pengaju tidak ditemukan.');
+        }
+
+        $effectiveDays = $this->calculator->calculate(
+            (string) $leave['start_date'],
+            (string) $leave['end_date'],
+            $employee['weekly_off_day'] !== null ? (int) $employee['weekly_off_day'] : null
+        );
+
+        if ($effectiveDays < 1) {
+            throw new \RuntimeException('Tidak ada hari kerja efektif pada rentang tanggal tersebut.');
+        }
+
         $db = db_connect();
         $db->transStart();
 
@@ -145,10 +180,11 @@ class LeaveWorkflow
             ->where('id', $leaveId)
             ->where('status', 'pending')
             ->update([
-                'status'        => $toStatus,
-                'approved_by'   => $approverId,
-                'approved_at'   => date('Y-m-d H:i:s'),
-                'approval_note' => $note,
+                'status'         => $toStatus,
+                'effective_days' => $effectiveDays,
+                'approved_by'    => $approverId,
+                'approved_at'    => date('Y-m-d H:i:s'),
+                'approval_note'  => $note,
             ]);
 
         $updated = $db->affectedRows() > 0;
@@ -174,10 +210,18 @@ class LeaveWorkflow
             throw new \RuntimeException('Gagal memproses pengajuan.');
         }
 
+        $this->notify(function () use ($leaveModel, $leaveId, $toStatus, $approverId): void {
+            $row = $leaveModel->find($leaveId);
+
+            if ($row !== null) {
+                (new LeaveNotifier())->decided($row, $toStatus, $approverId);
+            }
+        });
+
         return true;
     }
 
-    public function cancel(int $leaveId, int $actorId, bool $isStaff = false): bool
+    public function cancel(int $leaveId, int $actorId, bool $isStaff = false, ?string $note = null): bool
     {
         $leaveModel = new LeaveRequestModel();
         $leave      = $leaveModel->find($leaveId);
@@ -192,6 +236,10 @@ class LeaveWorkflow
 
         if (! $isStaff && $leave['status'] === 'approved') {
             throw new \RuntimeException('Pengajuan yang sudah disetujui hanya bisa dibatalkan oleh staff.');
+        }
+
+        if ($leave['status'] === 'approved' && trim((string) $note) === '') {
+            throw new \RuntimeException('Alasan pembatalan wajib diisi.');
         }
 
         $db = db_connect();
@@ -216,7 +264,7 @@ class LeaveWorkflow
             'cancelled',
             $leave['status'],
             'cancelled',
-            null
+            $note
         );
 
         $db->transComplete();
@@ -225,6 +273,23 @@ class LeaveWorkflow
             throw new \RuntimeException('Gagal membatalkan pengajuan.');
         }
 
+        $this->notify(function () use ($leaveModel, $leaveId, $actorId, $isStaff): void {
+            $row = $leaveModel->find($leaveId);
+
+            if ($row !== null) {
+                (new LeaveNotifier())->cancelled($row, $actorId, $isStaff);
+            }
+        });
+
         return true;
+    }
+
+    private function notify(callable $callback): void
+    {
+        try {
+            $callback();
+        } catch (\Throwable $e) {
+            log_message('error', 'Notifikasi cuti gagal: ' . $e->getMessage());
+        }
     }
 }

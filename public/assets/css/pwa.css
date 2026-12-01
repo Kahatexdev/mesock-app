@@ -227,6 +227,32 @@ body.pwa-app {
     text-align: right;
 }
 
+.pwa-notif-link {
+    color: var(--pwa-muted);
+    margin-right: 8px;
+    text-decoration: none;
+}
+
+.pwa-notif-link:hover {
+    color: var(--pwa-primary);
+}
+
+.pwa-notif-link .badge {
+    font-size: 10px;
+    vertical-align: top;
+}
+
+.pwa-update {
+    background: var(--pwa-primary);
+    border: 0;
+    border-radius: 10px;
+    color: #fff;
+    font-size: .78rem;
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    width: 100%;
+}
+
 .pwa-empty {
     color: var(--pwa-muted);
     font-size: .8rem;

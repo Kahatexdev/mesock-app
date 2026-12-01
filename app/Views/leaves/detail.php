@@ -71,6 +71,7 @@ $hari      = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
         <?php if ($canCancel) : ?>
             <form action="<?= site_url('leaves/' . $leave['id'] . '/cancel') ?>" method="post" onsubmit="return confirm('Batalkan pengajuan ini?');">
                 <?= csrf_field() ?>
+                <input type="text" name="cancel_note" class="form-control form-control-sm mb-2" placeholder="Alasan pembatalan<?= $leave['status'] === 'approved' ? ' (wajib)' : '' ?>" <?= $leave['status'] === 'approved' ? 'required' : '' ?>>
                 <button type="submit" class="btn btn-sm btn-outline-secondary mb-0">Batalkan</button>
             </form>
         <?php endif; ?>

@@ -5,6 +5,7 @@ namespace App\Controllers\Cuti;
 use App\Controllers\BaseController;
 use App\Libraries\CurrentEmployee;
 use App\Libraries\LeaveCalculator;
+use App\Models\LeaveNotificationModel;
 use App\Models\LeaveRequestLogModel;
 use App\Models\LeaveRequestModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
@@ -79,5 +80,34 @@ class PortalController extends BaseController
             'title'    => 'Profil',
             'employee' => $employee,
         ]);
+    }
+
+    public function notifications()
+    {
+        $employee = (new CurrentEmployee())->get();
+
+        if ($employee === null) {
+            return redirect()->to('/cuti/masuk')->with('error', 'Data karyawan tidak ditemukan. Silakan masuk ulang.');
+        }
+
+        return view('pwa/notifications', [
+            'title'    => 'Notifikasi',
+            'employee' => $employee,
+            'items'    => (new LeaveNotificationModel())->forUser((int) auth()->id()),
+        ]);
+    }
+
+    public function readNotification(int $id)
+    {
+        (new LeaveNotificationModel())->markRead($id, (int) auth()->id());
+
+        return redirect()->to('/cuti/notifikasi');
+    }
+
+    public function readAllNotifications()
+    {
+        (new LeaveNotificationModel())->markAllRead((int) auth()->id());
+
+        return redirect()->to('/cuti/notifikasi');
     }
 }
