@@ -1,6 +1,14 @@
 <?= $this->extend('layouts/main') ?>
 <?= $this->section('content') ?>
 
+<?php
+$currentGroups = $currentGroups ?? [];
+$currentRole   = in_array('staff', $currentGroups, true)
+    ? 'staff'
+    : (in_array('karyawan', $currentGroups, true) ? 'karyawan' : '');
+$otherGroups   = array_values(array_diff($currentGroups, ['karyawan', 'staff']));
+?>
+
 <div class="card">
     <div class="card-header">
         <h6 class="mb-0">Edit Akses - <?= esc($user['username']) ?></h6>
@@ -25,6 +33,24 @@
                     <?php endforeach; ?>
                 </select>
                 <small class="text-secondary">User di tim <b>IE</b> otomatis dapet akses ke semua menu (super akses).</small>
+            </div>
+
+            <div class="mb-3">
+                <label>Peran</label>
+                <select name="role" class="form-control">
+                    <option value="">-- Tanpa peran karyawan/staff --</option>
+                    <option value="karyawan" <?= $currentRole === 'karyawan' ? 'selected' : '' ?>>Karyawan</option>
+                    <option value="staff" <?= $currentRole === 'staff' ? 'selected' : '' ?>>Staff</option>
+                </select>
+                <small class="text-secondary">
+                    Karyawan = akses portal cuti self-service. Staff = staf internal (approver/admin cuti).
+                    Grup lain di luar dua peran ini tidak diubah.
+                </small>
+                <?php if ($otherGroups !== []) : ?>
+                    <div class="mt-2 text-xs text-secondary">
+                        Grup lain: <?= esc(implode(', ', $otherGroups)) ?>
+                    </div>
+                <?php endif; ?>
             </div>
 
             <div class="form-check form-switch mb-3">

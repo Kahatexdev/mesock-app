@@ -16,12 +16,16 @@ class LeaveRequestModel extends Model
         'leave_type_id',
         'start_date',
         'end_date',
+        'effective_days',
         'reason',
         'status',
         'requested_by',
         'approved_by',
         'approved_at',
         'approval_note',
+        'attachment_path',
+        'attachment_mime',
+        'attachment_name',
     ];
 
     protected $useTimestamps = true;
@@ -177,5 +181,42 @@ class LeaveRequestModel extends Model
         }
 
         return $rows;
+    }
+
+    public function getForEmployee(int $employeeId, int $limit = 50): array
+    {
+        return $this->withDetails()
+            ->where('leave_requests.employee_id', $employeeId)
+            ->orderBy('leave_requests.start_date', 'DESC')
+            ->findAll($limit);
+    }
+
+    public function findWithDetails(int $id): ?array
+    {
+        return $this->withDetails()->where('leave_requests.id', $id)->first();
+    }
+
+    public function getPendingWithDetails(): array
+    {
+        return $this->withDetails()
+            ->where('leave_requests.status', 'pending')
+            ->orderBy('leave_requests.start_date', 'ASC')
+            ->findAll();
+    }
+
+    public function sumEffectiveDays(int $employeeId, int $year, array $statuses = ['approved']): int
+    {
+        if ($statuses === []) {
+            return 0;
+        }
+
+        $row = $this->select('COALESCE(SUM(effective_days), 0) AS total', false)
+            ->where('employee_id', $employeeId)
+            ->whereIn('status', $statuses)
+            ->where('start_date >=', $year . '-01-01')
+            ->where('start_date <=', $year . '-12-31')
+            ->first();
+
+        return (int) ($row['total'] ?? 0);
     }
 }

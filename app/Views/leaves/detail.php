@@ -32,7 +32,13 @@ $hari      = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
                     <?= $leave['start_date'] !== $leave['end_date'] ? ' &ndash; ' . date('d M Y', strtotime($leave['end_date'])) : '' ?>
                     (<?= leave_days($leave['start_date'], $leave['end_date']) ?> hari)
                 </p>
+                <p class="mb-2"><b>Hari efektif:</b> <?= (int) ($leave['effective_days'] ?? 0) ?> hari</p>
                 <p class="mb-2"><b>Alasan:</b> <?= $leave['reason'] ? nl2br(esc($leave['reason'])) : '-' ?></p>
+                <?php if (! empty($leave['attachment_path'])) : ?>
+                    <p class="mb-2"><b>Lampiran:</b>
+                        <a href="<?= site_url('cuti/lampiran/' . $leave['id']) ?>" target="_blank" rel="noopener"><?= esc($leave['attachment_name'] ?? 'Lihat lampiran') ?></a>
+                    </p>
+                <?php endif; ?>
                 <p class="mb-2"><b>Dicatat oleh:</b> <?= esc($leave['requester_name'] ?? '-') ?>, <?= date('d M Y H:i', strtotime($leave['created_at'])) ?></p>
                 <?php if ($leave['approved_by']) : ?>
                     <p class="mb-2"><b>Diproses oleh:</b> <?= esc($leave['approver_name'] ?? '-') ?>

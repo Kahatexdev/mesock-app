@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\LeaveCalculator;
 use App\Models\EmployeeModel;
 use App\Models\LeaveRequestModel;
 use App\Models\LeaveTypeModel;
@@ -59,8 +60,9 @@ class LeaveController extends BaseController
         $employeeId = (int) $request->getPost('employee_id');
         $startDate  = $request->getPost('start_date');
         $endDate    = $request->getPost('end_date') ?: $startDate;
+        $employee   = (new EmployeeModel())->find($employeeId);
 
-        if (! $employeeId || ! (new EmployeeModel())->find($employeeId)) {
+        if (! $employeeId || ! $employee) {
             return redirect()->back()->withInput()->with('errors', ['Pilih nama karyawan dulu.']);
         }
 
@@ -70,6 +72,16 @@ class LeaveController extends BaseController
 
         if ($endDate < $startDate) {
             return redirect()->back()->withInput()->with('errors', ['Tanggal selesai tidak boleh lebih awal dari tanggal mulai.']);
+        }
+
+        try {
+            $effectiveDays = (new LeaveCalculator())->calculate(
+                $startDate,
+                $endDate,
+                $employee['weekly_off_day'] !== null ? (int) $employee['weekly_off_day'] : null
+            );
+        } catch (\Throwable $e) {
+            return redirect()->back()->withInput()->with('errors', [$e->getMessage()]);
         }
 
         $leaveModel = new LeaveRequestModel();
@@ -83,9 +95,10 @@ class LeaveController extends BaseController
         $data = [
             'employee_id'   => $employeeId,
             'leave_type_id' => $request->getPost('leave_type_id'),
-            'start_date'    => $startDate,
-            'end_date'      => $endDate,
-            'reason'        => $request->getPost('reason'),
+            'start_date'     => $startDate,
+            'end_date'       => $endDate,
+            'effective_days' => $effectiveDays,
+            'reason'         => $request->getPost('reason'),
             'status'        => $autoApprove ? 'approved' : 'pending',
             'requested_by'  => auth()->id(),
             'approved_by'   => $autoApprove ? auth()->id() : null,

@@ -1,0 +1,33 @@
+{
+    "name": "ME Socks Cuti",
+    "short_name": "Cuti",
+    "description": "Pengajuan dan persetujuan cuti karyawan ME Socks",
+    "lang": "id",
+    "start_url": "/cuti",
+    "scope": "/cuti",
+    "id": "/cuti",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#f8f9fa",
+    "theme_color": "#cb0c9f",
+    "icons": [
+        {
+            "src": "/assets/img/pwa/icon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        },
+        {
+            "src": "/assets/img/pwa/icon-maskable.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "maskable"
+        },
+        {
+            "src": "/assets/img/favicon.png",
+            "sizes": "32x32",
+            "type": "image/png",
+            "purpose": "any"
+        }
+    ]
+}
