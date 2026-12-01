@@ -9,6 +9,8 @@ use App\Models\ProjectCategoryModel;
 use App\Models\ProjectModel;
 use App\Models\ProjectStatusModel;
 use App\Models\TeamModel;
+use App\Models\LeaveRequestModel;
+use App\Models\EmployeeModel;
 
 class DashboardController extends BaseController
 {
@@ -40,6 +42,10 @@ class DashboardController extends BaseController
             'areas'         => (new AreaModel())->where('is_active', 1)->findAll(),
             'categories'    => (new ProjectCategoryModel())->where('is_active', 1)->findAll(),
             'priorities'    => (new PriorityModel())->orderBy('sort_order', 'ASC')->findAll(),
+            'showLeaveWidget' => is_super_team(),
+            'offToday'        => is_super_team() ? (new LeaveRequestModel())->getOffOnDate(date('Y-m-d')) : [],
+            'teamSizes'       => is_super_team() ? (new EmployeeModel())->countActiveByTeam() : [],
+            'pendingLeaves'   => is_super_team() ? (new LeaveRequestModel())->countPending() : 0,
         ]);
     }
 

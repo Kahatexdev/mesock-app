@@ -104,6 +104,7 @@
                     $menu[] = ['url' => 'master',        'icon' => 'ni-settings-gear-65',  'label' => 'Konfigurasi Sistem'];
                     $menu[] = ['url' => 'users',         'icon' => 'ni-single-02',         'label' => 'User & Akses'];
                     $menu[] = ['url' => 'activity-logs', 'icon' => 'ni-book-bookmark',     'label' => 'Audit Sistem'];
+                    $menu[] = ['url' => 'leaves', 'icon' => 'ni-air-baloon', 'label' => 'Cuti & Izin'];
                 }
 
                 $currentPath = trim(current_url(true)->getPath(), '/');

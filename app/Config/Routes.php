@@ -91,4 +91,14 @@ $routes->group('', ['filter' => 'session'], static function ($routes) {
         $routes->post('(:num)/attachment', 'MeetingController::storeAttachment/$1');
         $routes->get('(:num)/export-pdf', 'MeetingController::exportPdf/$1');
     });
+    $routes->group('leaves', ['filter' => 'teamaccess'], static function ($routes) {
+        $routes->get('/', 'LeaveController::index');
+        $routes->get('calendar', 'LeaveController::calendar');
+        $routes->get('create', 'LeaveController::create');
+        $routes->post('store', 'LeaveController::store');
+        $routes->get('(:num)', 'LeaveController::detail/$1');
+        $routes->post('(:num)/approve', 'LeaveController::approve/$1');
+        $routes->post('(:num)/reject', 'LeaveController::reject/$1');
+        $routes->post('(:num)/cancel', 'LeaveController::cancel/$1');
+    });
 });

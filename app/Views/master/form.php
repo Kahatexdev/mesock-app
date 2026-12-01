@@ -29,12 +29,21 @@
                         <textarea name="<?= esc($field['name']) ?>" class="form-control" rows="3"><?= esc($value) ?></textarea>
                     <?php elseif ($field['type'] === 'color') : ?>
                         <input type="color" name="<?= esc($field['name']) ?>" class="form-control form-control-color" value="<?= esc($value ?: '#5E72E4') ?>">
+                    <?php elseif ($field['type'] === 'number_nullable') : ?>
+                        <input type="number" min="1" name="<?= esc($field['name']) ?>" class="form-control" value="<?= esc($value) ?>" placeholder="Kosongkan = tanpa batas">
                     <?php elseif ($field['type'] === 'number') : ?>
                         <input type="number" name="<?= esc($field['name']) ?>" class="form-control" value="<?= esc($value ?: 1) ?>">
                     <?php elseif ($field['type'] === 'switch') : ?>
                         <div class="form-check form-switch">
                             <input class="form-check-input" type="checkbox" name="<?= esc($field['name']) ?>" value="1" <?= ! empty($value) ? 'checked' : '' ?>>
                         </div>
+                    <?php elseif ($field['type'] === 'select') : ?>
+                        <select name="<?= esc($field['name']) ?>" class="form-control">
+                            <option value="">-- Pilih --</option>
+                            <?php foreach ($field['options'] as $optId => $optLabel) : ?>
+                                <option value="<?= $optId ?>" <?= (string) $value === (string) $optId ? 'selected' : '' ?>><?= esc($optLabel) ?></option>
+                            <?php endforeach; ?>
+                        </select>
                     <?php else : ?>
                         <input type="text" name="<?= esc($field['name']) ?>" class="form-control" value="<?= esc($value) ?>" <?= ! empty($field['required']) ? 'required' : '' ?>>
                     <?php endif; ?>
