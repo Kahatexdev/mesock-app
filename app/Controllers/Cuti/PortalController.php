@@ -84,15 +84,10 @@ class PortalController extends BaseController
 
     public function notifications()
     {
-        $employee = (new CurrentEmployee())->get();
-
-        if ($employee === null) {
-            return redirect()->to('/cuti/masuk')->with('error', 'Data karyawan tidak ditemukan. Silakan masuk ulang.');
-        }
-
+        // Staff tanpa profil karyawan tetap boleh membaca notifikasi pengajuannya.
         return view('pwa/notifications', [
             'title'    => 'Notifikasi',
-            'employee' => $employee,
+            'employee' => (new CurrentEmployee())->get(),
             'items'    => (new LeaveNotificationModel())->forUser((int) auth()->id()),
         ]);
     }

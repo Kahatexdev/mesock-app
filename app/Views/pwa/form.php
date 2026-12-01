@@ -5,8 +5,11 @@
 <?php $errors = session()->getFlashdata('errors'); ?>
 
 <div class="pwa-card">
-    <h2>Ajukan Cuti</h2>
-    <p class="pwa-muted mb-3">Sisa cuti tahun ini: <b><?= (int) $quota['remaining'] ?> hari</b>.</p>
+    <h2>Ajukan cuti</h2>
+    <div class="pwa-form-quota">
+        <span>Sisa cuti <?= (int) $quota['year'] ?></span>
+        <strong><?= (int) $quota['remaining'] ?> hari</strong>
+    </div>
 
     <?php if (! empty($errors)) : ?>
         <div class="alert alert-danger text-white">
@@ -59,7 +62,7 @@
             Hari efektif dihitung otomatis dengan memotong hari libur rutin dan libur nasional.
         </div>
 
-        <button type="submit" class="btn pwa-btn-primary w-100">Kirim Pengajuan</button>
+        <button type="submit" class="pwa-cta w-100">Kirim pengajuan</button>
     </form>
 </div>
 

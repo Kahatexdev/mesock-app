@@ -27,6 +27,17 @@ class KaryawanAreaFilter implements FilterInterface
 
         $path = trim($request->getUri()->getPath(), '/');
 
+        // Buang base path aplikasi (bisa bersubdirektori) dan segmen index.php.
+        $basePath = trim((string) parse_url(base_url(), PHP_URL_PATH), '/');
+
+        if ($basePath !== '' && ($path === $basePath || str_starts_with($path, $basePath . '/'))) {
+            $path = trim(substr($path, strlen($basePath)), '/');
+        }
+
+        if ($path === 'index.php' || str_starts_with($path, 'index.php/')) {
+            $path = trim(substr($path, strlen('index.php')), '/');
+        }
+
         $allowed = $path === 'cuti'
             || str_starts_with($path, 'cuti/')
             || $path === 'logout'

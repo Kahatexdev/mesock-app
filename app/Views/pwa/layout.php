@@ -12,7 +12,7 @@ $isMe    = str_starts_with($path, 'cuti/profil');
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title><?= esc($title ?? 'Cuti') ?> | ME Socks Cuti</title>
 
-    <meta name="theme-color" content="#cb0c9f">
+    <meta name="theme-color" content="#14213D">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Cuti">
@@ -35,10 +35,13 @@ $isMe    = str_starts_with($path, 'cuti/profil');
 </div>
 
 <main class="pwa-shell">
-    <button type="button" id="pwa-refresh" class="pwa-update d-none">Versi baru tersedia — Muat ulang</button>
+    <button type="button" id="pwa-refresh" class="pwa-update d-none">Versi baru tersedia. Muat ulang.</button>
 
     <header class="pwa-header">
-        <a class="pwa-brand" href="<?= site_url('cuti') ?>">ME Socks Cuti</a>
+        <a class="pwa-brand" href="<?= site_url('cuti') ?>">
+            <span class="pwa-brand-mark">ME Socks</span>
+            <span class="pwa-brand-sub">Cuti</span>
+        </a>
         <span class="pwa-user">
             <?php if (auth()->loggedIn()) : ?>
                 <?php $unreadNotifications = (new \App\Models\LeaveNotificationModel())->unreadCount((int) auth()->id()); ?>
@@ -47,7 +50,7 @@ $isMe    = str_starts_with($path, 'cuti/profil');
                     <?php if ($unreadNotifications > 0) : ?><span class="badge bg-gradient-primary"><?= (int) $unreadNotifications ?></span><?php endif; ?>
                 </a>
             <?php endif; ?>
-            <?= esc($employee['name'] ?? (auth()->user()->username ?? '')) ?>
+            <span class="pwa-user-name"><?= esc($employee['name'] ?? (auth()->user()->username ?? '')) ?></span>
         </span>
     </header>
 

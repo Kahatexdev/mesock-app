@@ -73,6 +73,7 @@ class UserManagementController extends BaseController
         ];
 
         if ($profile) {
+            $data['id'] = $profile['id'];
             $profileModel->update($profile['id'], $data);
         } else {
             $profileModel->insert($data);

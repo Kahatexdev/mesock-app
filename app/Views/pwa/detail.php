@@ -14,9 +14,9 @@ $actionLabels = [
 <a href="<?= site_url('cuti/riwayat') ?>" class="pwa-muted d-inline-block mb-3">&larr; Kembali ke riwayat</a>
 
 <div class="pwa-card">
-    <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+    <div class="pwa-detail-head">
         <div>
-            <h1 class="h6 mb-1"><?= esc($leave['type_name'] ?? 'Cuti') ?></h1>
+            <h1 class="pwa-detail-title"><?= esc($leave['type_name'] ?? 'Cuti') ?></h1>
             <span class="pwa-muted"><?= (int) ($leave['effective_days'] ?? leave_days($leave['start_date'], $leave['end_date'])) ?> hari efektif</span>
         </div>
         <?= leave_status_badge($leave['status']) ?>
@@ -62,7 +62,7 @@ $actionLabels = [
 </div>
 
 <div class="pwa-card">
-    <h2>Riwayat Proses</h2>
+    <h2>Riwayat proses</h2>
 
     <?php if (empty($logs)) : ?>
         <p class="pwa-muted mb-0">Belum ada catatan proses.</p>

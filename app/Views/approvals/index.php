@@ -14,6 +14,11 @@
         <h6 class="mb-0">Persetujuan Cuti</h6>
         <p class="text-xs text-secondary mb-0">Pengajuan yang menunggu keputusan staff.</p>
     </div>
+    <a href="<?= site_url('cuti/notifikasi') ?>" class="btn btn-sm btn-outline-secondary mb-0">
+        <i class="ni ni-bell-55 me-1"></i> Notifikasi
+        <?php $unreadNotifications = (new \App\Models\LeaveNotificationModel())->unreadCount((int) auth()->id()); ?>
+        <?php if ($unreadNotifications > 0) : ?><span class="badge bg-gradient-primary"><?= (int) $unreadNotifications ?></span><?php endif; ?>
+    </a>
 </div>
 
 <div class="card">

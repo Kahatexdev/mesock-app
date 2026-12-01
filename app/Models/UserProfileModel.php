@@ -28,6 +28,7 @@ class UserProfileModel extends Model
     protected $updatedField  = 'updated_at';
 
     protected $validationRules = [
+        'id'       => 'permit_empty|is_natural',
         'user_id'  => 'required|is_natural_no_zero|is_unique[user_profiles.user_id,id,{id}]',
         'team_id' => 'permit_empty|is_natural_no_zero',
         'fullname' => 'required|max_length[150]',

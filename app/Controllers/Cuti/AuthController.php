@@ -11,11 +11,19 @@ class AuthController extends BaseController
 {
     public function loginForm()
     {
+        if (auth()->loggedIn()) {
+            return $this->redirectLoggedIn();
+        }
+
         return view('pwa/auth/login', ['title' => 'Masuk Cuti']);
     }
 
     public function login()
     {
+        if (auth()->loggedIn()) {
+            return $this->redirectLoggedIn();
+        }
+
         $request = service('request');
 
         $rules = [
@@ -87,6 +95,19 @@ class AuthController extends BaseController
         return redirect()->to('/cuti/masuk');
     }
 
+    /**
+     * Shield menolak login kedua tanpa logout. Arahkan pengguna keluar dulu.
+     */
+    private function redirectLoggedIn()
+    {
+        $user   = auth()->user();
+        $target = $user !== null && $user->inGroup('karyawan') ? '/cuti' : '/dashboard';
+
+        session()->setFlashdata('error', 'Anda masih masuk. Keluar dulu untuk masuk dengan akun lain.');
+
+        return redirect()->to($target);
+    }
+
     private function provision(array $employee)
     {
         $users = auth()->getProvider();
@@ -127,6 +148,8 @@ class AuthController extends BaseController
         ];
 
         if ($profile) {
+            $profileData['id'] = $profile['id'];
+
             if (! $profileModel->update($profile['id'], $profileData)) {
                 throw new \RuntimeException('Gagal memperbarui profil user.');
             }

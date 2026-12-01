@@ -30,6 +30,7 @@ class EmployeeModel extends Model
     protected $updatedField  = 'updated_at';
 
     protected $validationRules = [
+        'id'         => 'permit_empty|is_natural',
         'name'       => 'required|max_length[150]',
         'team_id'    => 'permit_empty|is_natural_no_zero',
         'nik'        => 'permit_empty|max_length[20]|is_unique[employees.nik,id,{id}]',
@@ -123,6 +124,9 @@ class EmployeeModel extends Model
         $data['hrs_synced_at'] = date('Y-m-d H:i:s');
 
         if ($existing) {
+            // Isi primary key agar placeholder {id} pada aturan is_unique terisi.
+            $data['id'] = $existing['id'];
+
             if (! $this->update($existing['id'], $data)) {
                 throw new \RuntimeException('Gagal memperbarui data karyawan: ' . implode(', ', $this->errors()));
             }

@@ -237,6 +237,13 @@ class MasterDataController extends BaseController
 
         $data = $this->collectPostData($config['fields']);
 
+        // Isi primary key agar placeholder {id} pada aturan is_unique terisi saat update.
+        $validationRules = $model->getValidationRules();
+
+        if (isset($validationRules['id'])) {
+            $data['id'] = $id;
+        }
+
         if (! $model->update($id, $data)) {
             return redirect()->back()->withInput()->with('errors', $model->errors());
         }

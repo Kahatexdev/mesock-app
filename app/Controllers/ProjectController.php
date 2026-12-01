@@ -153,6 +153,8 @@ class ProjectController extends BaseController
             'due_date'     => $request->getPost('due_date') ?: null,
         ];
 
+        $data['id'] = $id;
+
         if (! $projectModel->update($id, $data)) {
             return redirect()->back()->withInput()->with('errors', $projectModel->errors());
         }

@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Masuk Cuti | ME Socks</title>
 
-    <meta name="theme-color" content="#cb0c9f">
+    <meta name="theme-color" content="#14213D">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <link rel="manifest" href="<?= base_url('manifest.webmanifest') ?>">
     <link rel="apple-touch-icon" href="<?= base_url('assets/img/favicon.png') ?>">
@@ -18,11 +18,11 @@
     <link rel="stylesheet" href="<?= base_url('assets/css/nucleo-icons.css') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/css/pwa.css') ?>">
 </head>
-<body class="pwa-app pwa-login-body">
+<body class="pwa-app pwa-login-body" data-sw-url="<?= base_url('sw.js') ?>" data-sw-scope="<?= rtrim(site_url('cuti'), '/') ?>">
 
 <main class="pwa-login-wrap">
     <div class="pwa-login-card">
-        <div class="pwa-login-brand">ME Socks Cuti</div>
+        <div class="pwa-login-brand">ME Socks <span>Cuti</span></div>
         <p class="pwa-login-sub">Masuk dengan NIK dan tanggal lahir.</p>
 
         <?php if (session()->getFlashdata('error')) : ?>
@@ -61,13 +61,5 @@
 </main>
 
 <script src="<?= base_url('assets/js/pwa.js') ?>"></script>
-<script>
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        const scope = new URL('<?= site_url('cuti') ?>').pathname.replace(/\/$/, '');
-        navigator.serviceWorker.register('<?= base_url('sw.js') ?>', { scope }).catch(() => {});
-    });
-}
-</script>
 </body>
 </html>

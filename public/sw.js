@@ -1,15 +1,16 @@
-const STATIC_CACHE = 'cuti-static-v1';
-const OFFLINE_URL = '/offline.html';
+const STATIC_CACHE = 'cuti-static-v2';
+const BASE_URL = new URL('./', self.location).href;
+const OFFLINE_URL = new URL('./offline.html', self.location).href;
 
 const PRECACHE = [
     OFFLINE_URL,
-    '/assets/css/bootstrap.min.css',
-    '/assets/css/soft-ui-dashboard.min.css',
-    '/assets/css/open_sans_family.css',
-    '/assets/css/nucleo-icons.css',
-    '/assets/css/pwa.css',
-    '/assets/js/pwa.js',
-    '/assets/img/pwa/icon.svg',
+    new URL('./assets/css/bootstrap.min.css', self.location).href,
+    new URL('./assets/css/soft-ui-dashboard.min.css', self.location).href,
+    new URL('./assets/css/open_sans_family.css', self.location).href,
+    new URL('./assets/css/nucleo-icons.css', self.location).href,
+    new URL('./assets/css/pwa.css', self.location).href,
+    new URL('./assets/js/pwa.js', self.location).href,
+    new URL('./assets/img/pwa/icon.svg', self.location).href,
 ];
 
 self.addEventListener('install', (event) => {
@@ -61,8 +62,14 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
+    // Path relatif terhadap folder tempat sw.js berada (mendukung subdirektori).
+    const basePath = new URL(BASE_URL).pathname;
+    const relativePath = url.pathname.startsWith(basePath)
+        ? url.pathname.slice(basePath.length)
+        : url.pathname.replace(/^\//, '');
+
     // Cache aset statis saja.
-    if (url.pathname.startsWith('/assets/')) {
+    if (relativePath.startsWith('assets/')) {
         event.respondWith(
             caches.match(request).then((cached) => {
                 const network = fetch(request)
