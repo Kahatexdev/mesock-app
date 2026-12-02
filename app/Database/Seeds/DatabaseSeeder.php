@@ -14,5 +14,6 @@ class DatabaseSeeder extends Seeder
         $this->call(PrioritySeeder::class);
         $this->call(ProjectStatusSeeder::class);
         $this->call(EvidenceCategorySeeder::class);
+        $this->call(LeaveTypeSeeder::class);
     }
 }

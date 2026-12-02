@@ -37,6 +37,8 @@
                         <div class="form-check form-switch">
                             <input class="form-check-input" type="checkbox" name="<?= esc($field['name']) ?>" value="1" <?= ! empty($value) ? 'checked' : '' ?>>
                         </div>
+                    <?php elseif ($field['type'] === 'date') : ?>
+                        <input type="date" name="<?= esc($field['name']) ?>" class="form-control" value="<?= esc($value) ?>" <?= ! empty($field['required']) ? 'required' : '' ?>>
                     <?php elseif ($field['type'] === 'select') : ?>
                         <select name="<?= esc($field['name']) ?>" class="form-control">
                             <option value="">-- Pilih --</option>

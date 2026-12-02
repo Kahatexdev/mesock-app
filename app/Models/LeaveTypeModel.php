@@ -11,7 +11,7 @@ class LeaveTypeModel extends Model
     protected $useAutoIncrement = true;
     protected $returnType       = 'array';
 
-    protected $allowedFields = ['name', 'color', 'is_active'];
+    protected $allowedFields = ['name', 'color', 'is_active', 'deducts_quota', 'requires_attachment', 'max_days'];
 
     protected $useTimestamps = true;
     protected $dateFormat    = 'datetime';

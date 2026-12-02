@@ -1,0 +1,533 @@
+.cuti-admin {
+    --cuti-ink: #14213D;
+    --cuti-ink-dark: #0E1729;
+    --cuti-canvas: #EEF0F3;
+    --cuti-paper: #FFFFFF;
+    --cuti-line: #D8DDE4;
+    --cuti-muted: #5B6675;
+    --cuti-stitch: #D9A404;
+    --cuti-success: #1F7A5A;
+    --cuti-danger: #B3392E;
+    color: var(--cuti-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.cuti-admin .cuti-page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.cuti-admin .cuti-page-title {
+    color: var(--cuti-ink);
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin: 0;
+}
+
+.cuti-admin .cuti-page-sub {
+    color: var(--cuti-muted);
+    font-size: 0.8rem;
+    margin: 2px 0 0;
+}
+
+.cuti-admin .cuti-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.cuti-admin .cuti-btn-ink {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 14px;
+    border: 1px solid var(--cuti-ink);
+    border-radius: 10px;
+    background: var(--cuti-ink);
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.cuti-admin .cuti-btn-ink:hover,
+.cuti-admin .cuti-btn-ink:focus {
+    background: var(--cuti-ink-dark);
+    border-color: var(--cuti-ink-dark);
+    color: #fff;
+    text-decoration: none;
+}
+
+.cuti-admin .cuti-btn-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--cuti-line);
+    border-radius: 10px;
+    background: var(--cuti-paper);
+    color: var(--cuti-ink);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.cuti-admin .cuti-btn-outline:hover {
+    border-color: var(--cuti-ink);
+    background: #F7F8FA;
+    color: var(--cuti-ink);
+    text-decoration: none;
+}
+
+.cuti-admin .cuti-btn-success {
+    min-height: 40px;
+    border: 1px solid var(--cuti-success);
+    border-radius: 10px;
+    background: var(--cuti-success);
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.cuti-admin .cuti-btn-success:hover {
+    background: #186248;
+    border-color: #186248;
+    color: #fff;
+}
+
+.cuti-admin .cuti-btn-danger-outline {
+    min-height: 40px;
+    border: 1px solid rgba(179, 57, 46, 0.45);
+    border-radius: 10px;
+    background: var(--cuti-paper);
+    color: var(--cuti-danger);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.cuti-admin .cuti-btn-danger-outline:hover {
+    background: rgba(179, 57, 46, 0.06);
+    border-color: var(--cuti-danger);
+    color: var(--cuti-danger);
+}
+
+.cuti-admin .cuti-card {
+    background: var(--cuti-paper);
+    border: 1px solid var(--cuti-line);
+    border-radius: 14px;
+    box-shadow: none;
+    margin-bottom: 16px;
+}
+
+.cuti-admin .cuti-card-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 18px;
+    border-bottom: 1px dashed var(--cuti-line);
+}
+
+.cuti-admin .cuti-card-title {
+    color: var(--cuti-ink);
+    font-size: 0.9rem;
+    font-weight: 700;
+    margin: 0;
+}
+
+.cuti-admin .cuti-card-body {
+    padding: 16px 18px;
+}
+
+.cuti-admin .cuti-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    border: 1px solid var(--cuti-line);
+    border-left: 4px solid var(--cuti-ink);
+    border-radius: 12px;
+    background: var(--cuti-paper);
+    color: var(--cuti-ink);
+    font-size: 0.85rem;
+}
+
+.cuti-admin .cuti-notice.is-pending {
+    border-left-color: var(--cuti-stitch);
+    background: #FFFDF7;
+}
+
+.cuti-admin .cuti-notice.is-success {
+    border-left-color: var(--cuti-success);
+}
+
+.cuti-admin .cuti-notice.is-danger {
+    border-left-color: var(--cuti-danger);
+}
+
+.cuti-admin .cuti-filter-bar {
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    border: 1px solid var(--cuti-line);
+    border-radius: 12px;
+    background: #F7F8FA;
+}
+
+.cuti-admin .cuti-filter-bar label,
+.cuti-admin .cuti-form-label {
+    display: block;
+    color: var(--cuti-ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+.cuti-admin .form-control,
+.cuti-admin .form-select {
+    border-color: var(--cuti-line);
+    border-radius: 8px;
+    color: var(--cuti-ink);
+    font-size: 0.84rem;
+}
+
+.cuti-admin .form-control:focus,
+.cuti-admin .form-select:focus {
+    border-color: var(--cuti-ink);
+    box-shadow: 0 0 0 3px rgba(20, 33, 61, 0.1);
+}
+
+.cuti-admin .cuti-table {
+    width: 100%;
+    margin-bottom: 0;
+}
+
+.cuti-admin .cuti-table thead th {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--cuti-line);
+    background: #F7F8FA;
+    color: var(--cuti-muted);
+    font-size: 0.73rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    text-transform: none;
+}
+
+.cuti-admin .cuti-table tbody td {
+    padding: 12px 14px;
+    border-bottom: 1px dashed var(--cuti-line);
+    vertical-align: middle;
+    color: var(--cuti-ink);
+    font-size: 0.84rem;
+}
+
+.cuti-admin .cuti-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.cuti-admin .cuti-date-block {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    padding: 4px 0;
+    border: 1px solid var(--cuti-line);
+    border-radius: 8px;
+    background: #F7F8FA;
+    text-align: center;
+}
+
+.cuti-admin .cuti-date-day {
+    color: var(--cuti-ink);
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.cuti-admin .cuti-date-month {
+    color: var(--cuti-muted);
+    font-size: 0.65rem;
+    font-weight: 600;
+}
+
+.cuti-admin .cuti-stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid var(--cuti-line);
+    border-radius: 999px;
+    background: var(--cuti-paper);
+    color: var(--cuti-ink);
+    font-size: 0.73rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.cuti-admin .cuti-stamp::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--cuti-muted);
+}
+
+.cuti-admin .cuti-stamp.is-pending {
+    border-color: rgba(217, 164, 4, 0.55);
+}
+
+.cuti-admin .cuti-stamp.is-pending::before {
+    background: var(--cuti-stitch);
+}
+
+.cuti-admin .cuti-stamp.is-approved {
+    border-color: rgba(31, 122, 90, 0.45);
+}
+
+.cuti-admin .cuti-stamp.is-approved::before {
+    background: var(--cuti-success);
+}
+
+.cuti-admin .cuti-stamp.is-rejected {
+    border-color: rgba(179, 57, 46, 0.45);
+}
+
+.cuti-admin .cuti-stamp.is-rejected::before {
+    background: var(--cuti-danger);
+}
+
+.cuti-admin .cuti-type-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border: 1px solid var(--cuti-line);
+    border-radius: 8px;
+    background: #F7F8FA;
+    color: var(--cuti-ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.cuti-admin .cuti-type-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+}
+
+.cuti-admin .cuti-ledger-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px dashed var(--cuti-line);
+    font-size: 0.84rem;
+}
+
+.cuti-admin .cuti-ledger-row:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+.cuti-admin .cuti-ledger-row .label {
+    color: var(--cuti-muted);
+    font-size: 0.78rem;
+    flex: 0 0 36%;
+}
+
+.cuti-admin .cuti-ledger-row .value {
+    color: var(--cuti-ink);
+    font-weight: 600;
+    text-align: right;
+    word-break: break-word;
+}
+
+.cuti-admin .cuti-timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.cuti-admin .cuti-timeline li {
+    position: relative;
+    padding: 0 0 14px 18px;
+    border-left: 1px dashed var(--cuti-line);
+}
+
+.cuti-admin .cuti-timeline li:last-child {
+    border-left-color: transparent;
+    padding-bottom: 0;
+}
+
+.cuti-admin .cuti-timeline li::before {
+    content: "";
+    position: absolute;
+    top: 5px;
+    left: -4px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--cuti-ink);
+}
+
+.cuti-admin .cuti-timeline .title {
+    display: block;
+    color: var(--cuti-ink);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.cuti-admin .cuti-timeline .meta {
+    display: block;
+    color: var(--cuti-muted);
+    font-size: 0.74rem;
+}
+
+.cuti-admin .cuti-timeline .note {
+    display: block;
+    margin-top: 4px;
+    padding: 5px 8px;
+    border-left: 2px solid var(--cuti-line);
+    background: #F7F8FA;
+    border-radius: 4px;
+    color: var(--cuti-ink);
+    font-size: 0.78rem;
+}
+
+.cuti-admin .cuti-quota-meter {
+    display: flex;
+    height: 7px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--cuti-canvas);
+}
+
+.cuti-admin .cuti-quota-meter .bar-used {
+    background: var(--cuti-ink);
+}
+
+.cuti-admin .cuti-quota-meter .bar-pending {
+    background: var(--cuti-stitch);
+}
+
+.cuti-admin .cuti-conflict-row.is-over td {
+    background: rgba(179, 57, 46, 0.07);
+}
+
+.cuti-admin .cuti-conflict-row.is-team td {
+    background: rgba(217, 164, 4, 0.08);
+}
+
+.cuti-admin .cuti-team-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.cuti-admin .cuti-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 12px;
+    color: var(--cuti-muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.cuti-admin .cuti-back-link:hover {
+    color: var(--cuti-ink);
+}
+
+.cuti-admin .cuti-preview-panel {
+    padding: 14px 16px;
+    border: 1px solid var(--cuti-line);
+    border-left: 3px solid var(--cuti-ink);
+    border-radius: 12px;
+    background: #F7F8FA;
+}
+
+.cuti-admin .cuti-preview-panel.is-warn {
+    border-left-color: var(--cuti-stitch);
+}
+
+.cuti-admin .cuti-preview-panel.is-danger {
+    border-left-color: var(--cuti-danger);
+}
+
+/* FullCalendar override di modul cuti */
+.cuti-admin .fc .fc-toolbar-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--cuti-ink);
+}
+
+.cuti-admin .fc .fc-button-primary {
+    background-color: var(--cuti-ink);
+    border-color: var(--cuti-ink);
+}
+
+.cuti-admin .fc .fc-button-primary:hover,
+.cuti-admin .fc .fc-button-primary:not(:disabled).fc-button-active {
+    background-color: var(--cuti-ink-dark);
+    border-color: var(--cuti-ink-dark);
+}
+
+.cuti-admin .fc-daygrid-day {
+    cursor: pointer;
+}
+
+.cuti-admin .fc-daygrid-day.fc-day-today {
+    background-color: rgba(217, 164, 4, 0.11);
+}
+
+.cuti-admin .cal-summary {
+    padding: 0 3px 3px;
+}
+
+.cuti-admin .cal-holiday-pill {
+    display: block;
+    margin-top: 2px;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: rgba(217, 164, 4, 0.18);
+    color: var(--cuti-ink);
+    font-size: 0.62rem;
+    font-weight: 600;
+}
+
+.cuti-admin .cal-line {
+    font-size: 0.64rem;
+    line-height: 1.25;
+    margin-top: 2px;
+    padding-left: 4px;
+    border-left: 3px solid var(--cuti-muted);
+    color: var(--cuti-ink);
+}
+
+.cuti-admin .cal-line.warn {
+    color: var(--cuti-danger);
+    font-weight: 700;
+}

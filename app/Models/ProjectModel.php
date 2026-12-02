@@ -37,6 +37,7 @@ class ProjectModel extends Model
     protected $deletedField  = 'deleted_at';
 
     protected $validationRules = [
+        'id'           => 'permit_empty|is_natural',
         'project_code' => 'required|max_length[30]|is_unique[projects.project_code,id,{id}]',
         'title'        => 'required|max_length[200]',
         'team_id'      => 'required|is_natural_no_zero',

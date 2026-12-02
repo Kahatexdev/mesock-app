@@ -7,11 +7,36 @@ $routes->get('/', 'Home::index');
 
 service('auth')->routes($routes);
 
+$routes->get('cuti/masuk', 'Cuti\AuthController::loginForm');
+$routes->post('cuti/masuk', 'Cuti\AuthController::login', ['filter' => 'csrf']);
+
 $routes->group('', ['filter' => 'session'], static function ($routes) {
     $routes->get('dashboard', 'DashboardController::index');
     $routes->post('dashboard/update-status', 'DashboardController::updateStatus');
     $routes->post('dashboard/quick-create', 'DashboardController::quickCreate');
     $routes->post('comments/upload-image', 'CommentUploadController::upload');
+
+    $routes->group('cuti', static function ($routes) {
+        $routes->get('/', 'Cuti\PortalController::index');
+        $routes->get('ajukan', 'Cuti\PengajuanController::create');
+        $routes->post('ajukan', 'Cuti\PengajuanController::store', ['filter' => 'csrf']);
+        $routes->get('riwayat', 'Cuti\PortalController::history');
+        $routes->get('riwayat/(:num)', 'Cuti\PortalController::detail/$1');
+        $routes->post('riwayat/(:num)/batal', 'Cuti\PengajuanController::cancel/$1', ['filter' => 'csrf']);
+        $routes->get('lampiran/(:num)', 'Cuti\AttachmentController::show/$1');
+        $routes->get('profil', 'Cuti\PortalController::profile');
+        $routes->get('notifikasi', 'Cuti\PortalController::notifications');
+        $routes->post('notifikasi/(:num)/baca', 'Cuti\PortalController::readNotification/$1', ['filter' => 'csrf']);
+        $routes->post('notifikasi/baca-semua', 'Cuti\PortalController::readAllNotifications', ['filter' => 'csrf']);
+        $routes->post('keluar', 'Cuti\AuthController::logout', ['filter' => 'csrf']);
+    });
+
+    $routes->group('persetujuan/cuti', ['filter' => ['session', 'staffaccess']], static function ($routes) {
+        $routes->get('/', 'PersetujuanController::index');
+        $routes->get('(:num)', 'PersetujuanController::detail/$1');
+        $routes->post('(:num)/setujui', 'PersetujuanController::approve/$1', ['filter' => 'csrf']);
+        $routes->post('(:num)/tolak', 'PersetujuanController::reject/$1', ['filter' => 'csrf']);
+    });
 
     $routes->group('projects', static function ($routes) {
         $routes->get('/', 'ProjectController::index');
@@ -97,11 +122,13 @@ $routes->group('', ['filter' => 'session'], static function ($routes) {
         $routes->get('/', 'LeaveController::index');
         $routes->get('calendar', 'LeaveController::calendar');
         $routes->get('create', 'LeaveController::create');
-        $routes->post('store', 'LeaveController::store');
+        $routes->post('store', 'LeaveController::store', ['filter' => 'csrf']);
+        $routes->get('kuota', 'LeaveQuotaController::index');
+        $routes->post('kuota', 'LeaveQuotaController::update', ['filter' => 'csrf']);
         $routes->get('(:num)', 'LeaveController::detail/$1');
-        $routes->post('(:num)/approve', 'LeaveController::approve/$1');
-        $routes->post('(:num)/reject', 'LeaveController::reject/$1');
-        $routes->post('(:num)/cancel', 'LeaveController::cancel/$1');
+        $routes->post('(:num)/approve', 'LeaveController::approve/$1', ['filter' => 'csrf']);
+        $routes->post('(:num)/reject', 'LeaveController::reject/$1', ['filter' => 'csrf']);
+        $routes->post('(:num)/cancel', 'LeaveController::cancel/$1', ['filter' => 'csrf']);
         $routes->get('off-days', 'LeaveController::offDays');
     });
 });

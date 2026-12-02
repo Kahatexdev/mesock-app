@@ -12,6 +12,8 @@ use CodeIgniter\Filters\InvalidChars;
 use CodeIgniter\Filters\PageCache;
 use CodeIgniter\Filters\PerformanceMetrics;
 use CodeIgniter\Filters\SecureHeaders;
+use App\Filters\KaryawanAreaFilter;
+use App\Filters\StaffAccessFilter;
 use App\Filters\TeamAccessFilter;
 
 class Filters extends BaseFilters
@@ -36,6 +38,8 @@ class Filters extends BaseFilters
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,
         'teamaccess'    => TeamAccessFilter::class, // baru
+        'karyawanarea'  => KaryawanAreaFilter::class,
+        'staffaccess'   => StaffAccessFilter::class,
     ];
 
     /**
@@ -74,6 +78,7 @@ class Filters extends BaseFilters
      */
     public array $globals = [
         'before' => [
+            'karyawanarea',
             // 'honeypot',
             // 'csrf',
             // 'invalidchars',

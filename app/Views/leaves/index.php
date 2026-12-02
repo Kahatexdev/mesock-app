@@ -1,118 +1,157 @@
 <?= $this->extend('layouts/main') ?>
+
+<?= $this->section('styles') ?>
+<link rel="stylesheet" href="<?= base_url('assets/css/cuti-admin.css') ?>">
+<?= $this->endSection() ?>
+
 <?= $this->section('content') ?>
+<div class="cuti-admin">
+    <?php if (session()->getFlashdata('success')) : ?>
+        <div class="cuti-notice is-success" role="status"><?= esc(session()->getFlashdata('success')) ?></div>
+    <?php endif; ?>
 
-<?php if (session()->getFlashdata('success')) : ?>
-    <div class="alert alert-success text-white"><?= esc(session()->getFlashdata('success')) ?></div>
-<?php endif; ?>
-
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h6 class="mb-0">Cuti & Izin</h6>
-    <div>
-        <a href="<?= site_url('leaves/off-days') ?>" class="btn btn-sm btn-outline-secondary mb-0 me-1">
-            <i class="ni ni-calendar-grid-58 me-1"></i> Jadwal Libur
-        </a>
-        <a href="<?= site_url('leaves/calendar') ?>" class="btn btn-sm btn-outline-primary mb-0 me-1">
-            <i class="ni ni-calendar-grid-58 me-1"></i> Kalender
-        </a>
-        <a href="<?= site_url('leaves/create') ?>" class="btn btn-sm bg-gradient-primary mb-0">
-            <i class="ni ni-fat-add me-1"></i> <?= $isSuperTeam ? 'Catat / Ajukan' : 'Ajukan Cuti' ?>
-        </a>
+    <div class="cuti-page-head">
+        <div>
+            <h1 class="cuti-page-title">Cuti &amp; Izin</h1>
+            <p class="cuti-page-sub">Buku kerja pengajuan cuti, kuota tahunan, dan ketersediaan tim.</p>
+        </div>
+        <div class="cuti-actions">
+            <a href="<?= site_url('leaves/kuota') ?>" class="cuti-btn-outline">
+                <i class="ni ni-credit-card" aria-hidden="true"></i> Kuota
+            </a>
+            <a href="<?= site_url('leaves/off-days') ?>" class="cuti-btn-outline">
+                <i class="ni ni-calendar-grid-58" aria-hidden="true"></i> Jadwal Libur
+            </a>
+            <a href="<?= site_url('leaves/calendar') ?>" class="cuti-btn-outline">
+                <i class="ni ni-calendar-grid-58" aria-hidden="true"></i> Kalender
+            </a>
+            <a href="<?= site_url('leaves/create') ?>" class="cuti-btn-ink">
+                <i class="ni ni-fat-add" aria-hidden="true"></i> <?= $isSuperTeam ? 'Catat / Ajukan' : 'Ajukan Cuti' ?>
+            </a>
+        </div>
     </div>
-</div>
 
-<?php if ($pendingCount > 0 && ($filters['status'] ?? '') !== 'pending') : ?>
-    <div class="alert alert-warning text-white d-flex justify-content-between align-items-center">
-        <span><b><?= $pendingCount ?></b> pengajuan menunggu persetujuan.</span>
-        <a href="<?= site_url('leaves?status=pending') ?>" class="btn btn-sm btn-light mb-0">Tinjau</a>
+    <?php if ($pendingCount > 0 && ($filters['status'] ?? '') !== 'pending') : ?>
+        <div class="cuti-notice is-pending">
+            <span><strong><?= (int) $pendingCount ?> pengajuan</strong> menunggu persetujuan.</span>
+            <a href="<?= site_url('leaves?status=pending') ?>" class="cuti-btn-ink">Tinjau antrean</a>
+        </div>
+    <?php endif; ?>
+
+    <div class="mb-3">
+        <?= view('leaves/_off_summary', ['offList' => $offList, 'date' => $summaryDate, 'teamSizes' => $teamSizes, 'showDatePicker' => true]) ?>
     </div>
-<?php endif; ?>
 
-<div class="mb-4">
-    <?= view('leaves/_off_summary', ['offList' => $offList, 'date' => $summaryDate, 'teamSizes' => $teamSizes, 'showDatePicker' => true]) ?>
-</div>
-
-<form method="get" class="row g-2 mb-3">
-    <?php if ($isSuperTeam) : ?>
-        <div class="col-md-3">
-            <select name="employee_id" class="form-control" onchange="this.form.submit()">
-                <option value="">-- Semua Karyawan --</option>
-                <?php foreach ($employees as $e) : ?>
-                    <option value="<?= $e['id'] ?>" <?= $filters['employee_id'] == $e['id'] ? 'selected' : '' ?>><?= esc($e['name']) ?></option>
+    <form method="get" class="cuti-filter-bar row g-2 align-items-end">
+        <?php if ($isSuperTeam) : ?>
+            <div class="col-md-3">
+                <label for="filterEmployee">Karyawan</label>
+                <select name="employee_id" id="filterEmployee" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">Semua karyawan</option>
+                    <?php foreach ($employees as $e) : ?>
+                        <option value="<?= (int) $e['id'] ?>" <?= (string) $filters['employee_id'] === (string) $e['id'] ? 'selected' : '' ?>>
+                            <?= esc($e['name']) ?><?= ! empty($e['nik']) ? ' (' . esc($e['nik']) . ')' : '' ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        <?php endif; ?>
+        <div class="col-6 col-md-2">
+            <label for="filterStatus">Status</label>
+            <select name="status" id="filterStatus" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">Semua status</option>
+                <?php foreach (['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak', 'cancelled' => 'Dibatalkan'] as $val => $label) : ?>
+                    <option value="<?= $val ?>" <?= ($filters['status'] ?? '') === $val ? 'selected' : '' ?>><?= $label ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
-    <?php endif; ?>
-    <div class="col-md-2">
-        <select name="status" class="form-control" onchange="this.form.submit()">
-            <option value="">-- Semua Status --</option>
-            <?php foreach (['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak', 'cancelled' => 'Dibatalkan'] as $val => $label) : ?>
-                <option value="<?= $val ?>" <?= ($filters['status'] ?? '') === $val ? 'selected' : '' ?>><?= $label ?></option>
-            <?php endforeach; ?>
-        </select>
-    </div>
-    <div class="col-md-2">
-        <select name="leave_type_id" class="form-control" onchange="this.form.submit()">
-            <option value="">-- Semua Jenis --</option>
-            <?php foreach ($types as $t) : ?>
-                <option value="<?= $t['id'] ?>" <?= $filters['leave_type_id'] == $t['id'] ? 'selected' : '' ?>><?= esc($t['name']) ?></option>
-            <?php endforeach; ?>
-        </select>
-    </div>
-    <div class="col-md-2">
-        <input type="date" name="date_from" class="form-control" value="<?= esc($filters['date_from']) ?>" onchange="this.form.submit()">
-    </div>
-    <div class="col-md-2">
-        <input type="date" name="date_to" class="form-control" value="<?= esc($filters['date_to']) ?>" onchange="this.form.submit()">
-    </div>
-    <div class="col-md-1">
-        <a href="<?= site_url('leaves') ?>" class="btn btn-outline-secondary w-100 mb-0">Reset</a>
-    </div>
-</form>
+        <div class="col-6 col-md-2">
+            <label for="filterType">Jenis cuti</label>
+            <select name="leave_type_id" id="filterType" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">Semua jenis</option>
+                <?php foreach ($types as $t) : ?>
+                    <option value="<?= (int) $t['id'] ?>" <?= (string) $filters['leave_type_id'] === (string) $t['id'] ? 'selected' : '' ?>><?= esc($t['name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label for="filterFrom">Dari tanggal</label>
+            <input type="date" name="date_from" id="filterFrom" class="form-control form-control-sm" value="<?= esc($filters['date_from'] ?? '') ?>" onchange="this.form.submit()">
+        </div>
+        <div class="col-6 col-md-2">
+            <label for="filterTo">Sampai tanggal</label>
+            <input type="date" name="date_to" id="filterTo" class="form-control form-control-sm" value="<?= esc($filters['date_to'] ?? '') ?>" onchange="this.form.submit()">
+        </div>
+        <div class="col-md-1">
+            <a href="<?= site_url('leaves') ?>" class="cuti-btn-outline w-100" style="min-height: 31px;">Reset</a>
+        </div>
+    </form>
 
-<div class="card">
-    <div class="card-body px-0 pt-0 pb-2">
-        <div class="table-responsive p-0">
-            <table class="table align-items-center mb-0">
+    <div class="cuti-card">
+        <div class="table-responsive">
+            <table class="table cuti-table">
                 <thead>
                     <tr>
-                        <th class="text-xs text-secondary text-uppercase">Karyawan</th>
-                        <th class="text-xs text-secondary text-uppercase">Tim</th>
-                        <th class="text-xs text-secondary text-uppercase">Jenis</th>
-                        <th class="text-xs text-secondary text-uppercase">Tanggal</th>
-                        <th class="text-xs text-secondary text-uppercase">Durasi</th>
-                        <th class="text-xs text-secondary text-uppercase">Status</th>
-                        <th class="text-xs text-secondary text-uppercase text-end">Aksi</th>
+                        <th style="width: 64px;">Mulai</th>
+                        <th>Karyawan</th>
+                        <th>Jenis</th>
+                        <th>Rentang tanggal</th>
+                        <th>Durasi</th>
+                        <th>Status</th>
+                        <th class="text-end">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($leaves)) : ?>
                         <tr>
-                            <td colspan="99" class="text-center text-secondary py-4">Belum ada data.</td>
+                            <td colspan="7" class="text-center py-4" style="color: var(--cuti-muted);">
+                                Tidak ada data pengajuan yang sesuai filter ini.
+                            </td>
                         </tr>
+                    <?php else : ?>
+                        <?php foreach ($leaves as $l) : ?>
+                            <?php
+                            $eff = (int) ($l['effective_days'] ?? leave_days($l['start_date'], $l['end_date']));
+                            $cal = leave_days($l['start_date'], $l['end_date']);
+                            ?>
+                            <tr>
+                                <td>
+                                    <span class="cuti-date-block">
+                                        <span class="cuti-date-day"><?= date('d', strtotime($l['start_date'])) ?></span>
+                                        <span class="cuti-date-month"><?= leave_month_short($l['start_date']) ?></span>
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="fw-bold"><?= esc($l['fullname'] ?? '-') ?></div>
+                                    <div style="font-size: 0.75rem; color: var(--cuti-muted);">
+                                        <?= esc($l['team_name'] ?? 'Tanpa tim') ?><?= ! empty($l['employee_nik']) ? ' &middot; ' . esc($l['employee_nik']) : '' ?>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="cuti-type-pill">
+                                        <span class="cuti-type-dot" style="background-color: <?= esc($l['type_color'] ?? '#8392AB') ?>;"></span>
+                                        <?= esc($l['type_name'] ?? '-') ?>
+                                    </span>
+                                </td>
+                                <td class="text-nowrap"><?= esc(leave_date_range_id($l['start_date'], $l['end_date'])) ?></td>
+                                <td>
+                                    <div class="fw-bold"><?= $eff ?> hari efektif</div>
+                                    <?php if ($cal !== $eff) : ?>
+                                        <div style="font-size: 0.73rem; color: var(--cuti-muted);"><?= $cal ?> hari kalender</div>
+                                    <?php endif; ?>
+                                </td>
+                                <td><?= leave_status_badge($l['status'], true) ?></td>
+                                <td class="text-end">
+                                    <a href="<?= site_url('leaves/' . $l['id']) ?>" class="cuti-btn-outline" style="min-height: 32px;">Detail</a>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
                     <?php endif; ?>
-                    <?php foreach ($leaves as $l) : ?>
-                        <tr>
-                            <td class="text-sm"><?= esc($l['fullname'] ?? '-') ?></td>
-                            <td class="text-sm"><?= esc($l['team_name'] ?? '-') ?></td>
-                            <td class="text-sm">
-                                <span class="badge" style="background-color: <?= esc($l['type_color'] ?? '#8392AB') ?>;"><?= esc($l['type_name'] ?? '-') ?></span>
-                            </td>
-                            <td class="text-sm text-nowrap">
-                                <?= date('d M Y', strtotime($l['start_date'])) ?>
-                                <?= $l['start_date'] !== $l['end_date'] ? ' &ndash; ' . date('d M Y', strtotime($l['end_date'])) : '' ?>
-                            </td>
-                            <td class="text-sm"><?= leave_days($l['start_date'], $l['end_date']) ?> hari</td>
-                            <td class="text-sm"><?= leave_status_badge($l['status']) ?></td>
-                            <td class="text-end">
-                                <a href="<?= site_url('leaves/' . $l['id']) ?>" class="text-xs text-primary">Detail</a>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
                 </tbody>
             </table>
         </div>
     </div>
-</div>
 
-<?= $pager->links() ?>
+    <?= $pager->links() ?>
+</div>
 <?= $this->endSection() ?>

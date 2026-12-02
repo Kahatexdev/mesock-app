@@ -11,6 +11,7 @@ use App\Models\TeamModel;
 use App\Models\LeaveTypeModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use App\Models\EmployeeModel;
+use App\Models\HolidayModel;
 
 class MasterDataController extends BaseController
 {
@@ -85,6 +86,9 @@ class MasterDataController extends BaseController
                 'fields' => [
                     ['name' => 'name', 'label' => 'Nama Jenis', 'type' => 'text', 'required' => true],
                     ['name' => 'color', 'label' => 'Warna', 'type' => 'color'],
+                    ['name' => 'deducts_quota', 'label' => 'Potong Kuota', 'type' => 'switch'],
+                    ['name' => 'requires_attachment', 'label' => 'Wajib Lampiran', 'type' => 'switch'],
+                    ['name' => 'max_days', 'label' => 'Maks. Hari', 'type' => 'number_nullable'],
                     ['name' => 'is_active', 'label' => 'Aktif', 'type' => 'switch'],
                 ],
             ],
@@ -93,9 +97,22 @@ class MasterDataController extends BaseController
                 'model'  => EmployeeModel::class,
                 'fields' => [
                     ['name' => 'name', 'label' => 'Nama Karyawan', 'type' => 'text', 'required' => true],
+                    ['name' => 'nik', 'label' => 'NIK', 'type' => 'text'],
+                    ['name' => 'birth_date', 'label' => 'Tanggal Lahir', 'type' => 'date'],
+                    ['name' => 'card_code', 'label' => 'Kode Kartu', 'type' => 'text'],
+                    ['name' => 'shift', 'label' => 'Shift', 'type' => 'text'],
                     ['name' => 'team_id', 'label' => 'Tim', 'type' => 'select', 'options' => $this->teamOptions()],
                     ['name' => 'is_active', 'label' => 'Aktif', 'type' => 'switch'],
                     ['name' => 'weekly_off_day', 'label' => 'Hari Libur', 'type' => 'select', 'options' => $this->dayOptions()],
+                ],
+            ],
+            'holidays' => [
+                'label'  => 'Libur Nasional',
+                'model'  => HolidayModel::class,
+                'fields' => [
+                    ['name' => 'holiday_date', 'label' => 'Tanggal', 'type' => 'date', 'required' => true],
+                    ['name' => 'name', 'label' => 'Nama Libur', 'type' => 'text', 'required' => true],
+                    ['name' => 'is_active', 'label' => 'Aktif', 'type' => 'switch'],
                 ],
             ],
         ];
@@ -219,6 +236,13 @@ class MasterDataController extends BaseController
         $model      = new $modelClass();
 
         $data = $this->collectPostData($config['fields']);
+
+        // Isi primary key agar placeholder {id} pada aturan is_unique terisi saat update.
+        $validationRules = $model->getValidationRules();
+
+        if (isset($validationRules['id'])) {
+            $data['id'] = $id;
+        }
 
         if (! $model->update($id, $data)) {
             return redirect()->back()->withInput()->with('errors', $model->errors());

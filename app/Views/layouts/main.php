@@ -107,6 +107,10 @@
                     $menu[] = ['url' => 'leaves', 'icon' => 'ni-air-baloon', 'label' => 'Cuti & Izin'];
                 }
 
+                if (auth()->user() !== null && auth()->user()->inGroup('staff')) {
+                    $menu[] = ['url' => 'persetujuan/cuti', 'icon' => 'ni-check-bold', 'label' => 'Persetujuan Cuti'];
+                }
+
                 $currentPath = trim(current_url(true)->getPath(), '/');
                 ?>
 

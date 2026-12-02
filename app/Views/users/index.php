@@ -18,6 +18,7 @@
                         <th class="text-xs text-secondary text-uppercase">Email</th>
                         <th class="text-xs text-secondary text-uppercase">Nama Lengkap</th>
                         <th class="text-xs text-secondary text-uppercase">Tim</th>
+                        <th class="text-xs text-secondary text-uppercase">Peran</th>
                         <th class="text-xs text-secondary text-uppercase">Akun</th>
                         <th class="text-xs text-secondary text-uppercase text-end">Aksi</th>
                     </tr>
@@ -33,6 +34,24 @@
                                     <span class="badge bg-gradient-primary">IE (Super Akses)</span>
                                 <?php else : ?>
                                     <?= esc($u['team_name'] ?? '-') ?>
+                                <?php endif; ?>
+                            </td>
+                            <td class="text-sm">
+                                <?php $groups = array_filter(array_map('trim', explode(',', (string) ($u['groups'] ?? '')))); ?>
+                                <?php if ($groups === []) : ?>
+                                    <span class="badge bg-gradient-secondary">Belum diatur</span>
+                                <?php else : ?>
+                                    <?php foreach ($groups as $group) : ?>
+                                        <?php
+                                        $label = ['karyawan' => 'Karyawan', 'staff' => 'Staff'][$group] ?? $group;
+                                        $badge = match ($group) {
+                                            'staff'    => 'bg-gradient-primary',
+                                            'karyawan' => 'bg-gradient-info',
+                                            default    => 'bg-gradient-secondary',
+                                        };
+                                        ?>
+                                        <span class="badge <?= $badge ?>"><?= esc($label) ?></span>
+                                    <?php endforeach; ?>
                                 <?php endif; ?>
                             </td>
                             <td class="text-sm">

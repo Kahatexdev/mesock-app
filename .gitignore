@@ -84,6 +84,9 @@ php_errors.log
 # Don't save phpunit under version control.
 /phpunit
 
+# Superpowers SDD workspace
+/.superpowers/
+
 #-------------------------
 # Composer
 #-------------------------
