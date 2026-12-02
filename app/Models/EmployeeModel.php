@@ -203,13 +203,12 @@ class EmployeeModel extends Model
             $data['is_active'] = (int) $payload['is_active'];
         }
 
-        if (array_key_exists('team_id', $payload)) {
-            $data['team_id'] = $payload['team_id'] !== null ? (int) $payload['team_id'] : null;
-        } elseif (array_key_exists('nama_bagian', $payload)) {
-            $resolvedTeamId = $this->resolveTeamId((string) $payload['nama_bagian']);
-            // Jangan hapus tim manual yang sudah ada jika bagian HRS belum dipetakan.
-            if ($resolvedTeamId !== null || ! $existing) {
-                $data['team_id'] = $resolvedTeamId;
+        // Jangan ubah team_id karyawan yang sudah ada; tim dikelola manual di master/employees.
+        if (! $existing) {
+            if (array_key_exists('team_id', $payload)) {
+                $data['team_id'] = $payload['team_id'] !== null ? (int) $payload['team_id'] : null;
+            } elseif (array_key_exists('nama_bagian', $payload)) {
+                $data['team_id'] = $this->resolveTeamId((string) $payload['nama_bagian']);
             }
         }
 

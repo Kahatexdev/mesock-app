@@ -83,7 +83,16 @@ final class EmployeeUpsertTest extends CIUnitTestCase
         $this->assertSame(1, (int) $updated['team_id']);
         $this->assertSame(0, (int) $updated['weekly_off_day']);
 
-        // Bagian HRS yang cocok dengan tim lokal tetap memetakan team_id.
+        // Mode --only-existing melewatkan team_id/nama_bagian -> tim lokal tetap dipertahankan.
+        $preserved = $model->upsertFromHrs([
+            'nik'           => '23H0138',
+            'nama_karyawan' => 'SHABIRA NURUL HIDAYA',
+            'status_aktif'  => 'Aktif',
+        ]);
+
+        $this->assertSame(1, (int) $preserved['team_id']);
+
+        // Karyawan yang sudah ada tidak berubah team_id-nya meski nama_bagian cocok dengan tim lokal.
         $mapped = $model->upsertFromHrs([
             'nik'           => '23H0138',
             'nama_karyawan' => 'SHABIRA NURUL HIDAYA',
@@ -91,6 +100,16 @@ final class EmployeeUpsertTest extends CIUnitTestCase
             'status_aktif'  => 'Aktif',
         ]);
 
-        $this->assertSame(4, (int) $mapped['team_id']);
+        $this->assertSame(1, (int) $mapped['team_id']);
+
+        // Karyawan baru tetap mengisi team_id dari nama_bagian HRS bila cocok.
+        $inserted = $model->upsertFromHrs([
+            'nik'           => '24A0001',
+            'nama_karyawan' => 'KARYAWAN BARU',
+            'nama_bagian'   => 'IE',
+            'status_aktif'  => 'Aktif',
+        ]);
+
+        $this->assertSame(4, (int) $inserted['team_id']);
     }
 }

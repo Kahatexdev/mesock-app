@@ -18,7 +18,7 @@ class HrSyncEmployees extends BaseCommand
     protected $description = 'Sinkronisasi data karyawan dari API HRS ke tabel employees (upsert by NIK).';
     protected $usage       = 'hrs:sync-employees [--only-existing] [--create-users] [--per-page 100] [--dry-run]';
     protected $options     = [
-        '--only-existing' => 'Hanya perbarui karyawan yang NIK-nya sudah ada di tabel lokal (tanpa menambah karyawan baru).',
+        '--only-existing' => 'Hanya perbarui karyawan yang NIK-nya sudah ada di tabel lokal (tanpa menambah baru atau mengubah tim).',
         '--create-users'  => 'Buat atau perbarui akun Shield (grup karyawan) untuk karyawan aktif.',
         '--per-page'      => 'Jumlah data per halaman API HRS (default: 100).',
         '--dry-run'       => 'Validasi respons API HRS tanpa menulis ke database.',
@@ -138,6 +138,11 @@ class HrSyncEmployees extends BaseCommand
             foreach ($rows as $row) {
                 $nik           = trim((string) $row['nik']);
                 $existedBefore = isset($existingNiks[strtoupper($nik)]);
+
+                if ($onlyExisting) {
+                    unset($row['team_id'], $row['nama_bagian']);
+                }
+
                 $employee      = $employeeModel->upsertFromHrs($row);
 
                 if ($existedBefore) {
