@@ -54,6 +54,25 @@
             margin: 6px 0;
         }
 
+        @media (max-width: 1199.98px) {
+            body.g-sidenav-pinned #sidenav-main {
+                transform: translateX(0) !important;
+                z-index: 1040;
+            }
+
+            .mobile-backdrop {
+                display: none;
+                position: fixed;
+                inset: 0;
+                background: rgba(0, 0, 0, .35);
+                z-index: 1030;
+            }
+
+            body.g-sidenav-pinned .mobile-backdrop {
+                display: block;
+            }
+        }
+
         .comment-body table td,
         .comment-body table th {
             border: 1px solid #dee2e6;
@@ -78,10 +97,13 @@
 </head>
 
 <body class="g-sidenav-show bg-gray-100">
-
+    <div class="mobile-backdrop" id="mobileBackdrop"></div>
     <!-- SIDEBAR -->
     <aside class="sidenav navbar navbar-vertical navbar-expand-xs border-0 border-radius-xl my-3 fixed-start ms-3 bg-gradient-dark" id="sidenav-main">
-        <div class="sidenav-header">
+        <div class="sidenav-header position-relative">
+            <button type="button" id="mobileMenuClose" class="btn btn-link text-white p-0 mb-0 d-xl-none position-absolute end-0 top-0 m-3" aria-label="Tutup menu">
+                <i class="fa fa-times"></i>
+            </button>
             <a class="navbar-brand m-0" href="<?= base_url('dashboard') ?>">
                 <span class="ms-1 font-weight-bold text-white">ProjectTrack</span>
             </a>
@@ -136,9 +158,14 @@
         <!-- TOPBAR -->
         <nav class="navbar navbar-main navbar-expand-lg px-0 mx-4 shadow-none border-radius-xl" id="navbarBlur">
             <div class="container-fluid py-1 px-3">
-                <nav aria-label="breadcrumb">
-                    <h6 class="font-weight-bolder mb-0"><?= esc($title ?? 'Dashboard') ?></h6>
-                </nav>
+                <div class="d-flex align-items-center">
+                    <button type="button" id="mobileMenuBtn" class="btn btn-link text-body p-0 mb-0 me-3 d-xl-none" aria-label="Buka menu">
+                        <i class="fa fa-bars fa-lg"></i>
+                    </button>
+                    <nav aria-label="breadcrumb">
+                        <h6 class="font-weight-bolder mb-0"><?= esc($title ?? 'Dashboard') ?></h6>
+                    </nav>
+                </div>
                 <div class="collapse navbar-collapse mt-sm-0 mt-2 me-md-0 me-sm-4" id="navbar">
                     <ul class="navbar-nav justify-content-end">
                         <li class="nav-item dropdown">
@@ -170,7 +197,31 @@
     <script src="<?= base_url('assets/js/core/bootstrap.min.js') ?>"></script>
     <script src="<?= base_url('assets/js/plugins/perfect-scrollbar.min.js') ?>"></script>
     <script src="<?= base_url('assets/js/soft-ui-dashboard.min.js') ?>"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            var body = document.body;
+            var cls = 'g-sidenav-pinned';
 
+            function closeMenu() {
+                body.classList.remove(cls);
+            }
+
+            document.getElementById('mobileMenuBtn').addEventListener('click', function() {
+                body.classList.toggle(cls);
+            });
+            document.getElementById('mobileMenuClose').addEventListener('click', closeMenu);
+            document.getElementById('mobileBackdrop').addEventListener('click', closeMenu);
+
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') closeMenu();
+            });
+
+            // kalau layar dilebarin ke desktop pas menu masih kebuka, reset
+            window.addEventListener('resize', function() {
+                if (window.innerWidth >= 1200) closeMenu();
+            });
+        });
+    </script>
     <?= $this->renderSection('scripts') ?>
 </body>
 
