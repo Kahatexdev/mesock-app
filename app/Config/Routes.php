@@ -88,14 +88,15 @@ $routes->group('', ['filter' => 'session'], static function ($routes) {
     });
     $routes->group('master', ['filter' => 'teamaccess'], static function ($routes) {
         $routes->get('/', 'MasterDataController::index');
+        $routes->get('employees/data', 'EmployeeController::data');
+        $routes->get('employees/bulk', 'EmployeeController::bulk');
+        $routes->post('employees/bulk', 'EmployeeController::bulkStore');
         $routes->get('(:segment)', 'MasterDataController::index/$1');
         $routes->get('(:segment)/create', 'MasterDataController::create/$1');
         $routes->post('(:segment)/store', 'MasterDataController::store/$1');
         $routes->get('(:segment)/(:num)/edit', 'MasterDataController::edit/$1/$2');
         $routes->post('(:segment)/(:num)/update', 'MasterDataController::update/$1/$2');
         $routes->post('(:segment)/(:num)/delete', 'MasterDataController::delete/$1/$2');
-        $routes->get('employees/bulk', 'EmployeeController::bulk');
-        $routes->post('employees/bulk', 'EmployeeController::bulkStore');
     });
 
     $routes->group('users', ['filter' => 'teamaccess'], static function ($routes) {

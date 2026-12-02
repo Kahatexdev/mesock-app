@@ -68,6 +68,79 @@ class EmployeeModel extends Model
     }
 
     /**
+     * Ambil data karyawan terpaginasi untuk server-side DataTables.
+     *
+     * @param array{draw?:int, start?:int, length?:int, search?:string, order_col?:int, order_dir?:string} $params
+     */
+    public function datatable(array $params): array
+    {
+        $draw     = max(0, (int) ($params['draw'] ?? 1));
+        $start    = max(0, (int) ($params['start'] ?? 0));
+        $length   = (int) ($params['length'] ?? 25);
+        $search   = trim((string) ($params['search'] ?? ''));
+        $orderCol = (int) ($params['order_col'] ?? 0);
+        $orderDir = strtolower((string) ($params['order_dir'] ?? 'asc')) === 'desc' ? 'DESC' : 'ASC';
+
+        $sortable = [
+            0 => 'employees.name',
+            1 => 'employees.nik',
+            2 => 'employees.birth_date',
+            3 => 'employees.card_code',
+            4 => 'employees.shift',
+            5 => 'teams.name',
+            6 => 'employees.is_active',
+            7 => 'employees.weekly_off_day',
+        ];
+
+        $orderBy      = $sortable[$orderCol] ?? 'employees.name';
+        $recordsTotal = $this->db->table('employees')->countAllResults();
+
+        $builder = $this->db->table('employees')
+            ->select('employees.id, employees.name, employees.nik, employees.birth_date, employees.card_code, employees.shift, employees.is_active, employees.weekly_off_day, teams.name AS team_name')
+            ->join('teams', 'teams.id = employees.team_id', 'left');
+
+        if ($search !== '') {
+            $builder->groupStart()
+                ->like('employees.name', $search)
+                ->orLike('employees.nik', $search)
+                ->orLike('employees.birth_date', $search)
+                ->orLike('employees.card_code', $search)
+                ->orLike('employees.shift', $search)
+                ->orLike('teams.name', $search)
+                ->groupEnd();
+        }
+
+        $recordsFiltered = $builder->countAllResults(false);
+
+        $builder->orderBy($orderBy, $orderDir);
+
+        if ($length !== -1) {
+            $builder->limit($length > 0 ? min($length, 200) : 25, $start);
+        }
+
+        $rows = $builder->get()->getResultArray();
+
+        $data = array_map(static fn (array $row): array => [
+            'id'             => (int) $row['id'],
+            'name'           => $row['name'] ?? '-',
+            'nik'            => $row['nik'] ?: '-',
+            'birth_date'     => $row['birth_date'] ?: '-',
+            'card_code'      => $row['card_code'] ?: '-',
+            'shift'          => $row['shift'] ?: '-',
+            'team_name'      => $row['team_name'] ?: '-',
+            'is_active'      => (int) ($row['is_active'] ?? 0),
+            'weekly_off_day' => $row['weekly_off_day'] !== null ? (int) $row['weekly_off_day'] : null,
+        ], $rows);
+
+        return [
+            'draw'            => $draw,
+            'recordsTotal'    => $recordsTotal,
+            'recordsFiltered' => $recordsFiltered,
+            'data'            => $data,
+        ];
+    }
+
+    /**
      * Upsert data karyawan dari payload HRS (atau fallback lokal).
      */
     public function upsertFromHrs(array $payload): array

@@ -175,7 +175,7 @@ class MasterDataController extends BaseController
             'menuConfig' => $allConfig,
             'label'      => $config['label'],
             'fields'     => $config['fields'],
-            'rows'       => $model->orderBy($orderCol, 'ASC')->findAll(),
+            'rows'       => $type === 'employees' ? [] : $model->orderBy($orderCol, 'ASC')->findAll(),
         ]);
     }
 
