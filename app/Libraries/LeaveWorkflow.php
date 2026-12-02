@@ -45,10 +45,18 @@ class LeaveWorkflow
 
         $period = $this->calculator->activePeriod($employee['hire_date'] ?? null, $startDate);
 
-        if ($endDate > $period['period_end']) {
-            throw new \RuntimeException(
-                'Pengajuan melewati tanggal reset kuota (' . $period['reset_date'] . '). Pecah pengajuan per periode.'
-            );
+        if ((bool) $type['deducts_quota']) {
+            if ($startDate > $period['period_end']) {
+                throw new \RuntimeException(
+                    'Masa berlaku kuota cuti sudah berakhir pada ' . $period['period_end'] . ' (reset ' . $period['reset_date'] . ').'
+                );
+            }
+
+            if ($endDate > $period['period_end']) {
+                throw new \RuntimeException(
+                    'Pengajuan melewati batas masa berlaku kuota (' . $period['period_end'] . ', reset ' . $period['reset_date'] . ').'
+                );
+            }
         }
 
         $effectiveDays = $this->calculator->calculate($startDate, $endDate, $employee['weekly_off_day'] !== null ? (int) $employee['weekly_off_day'] : null);

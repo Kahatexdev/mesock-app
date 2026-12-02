@@ -30,7 +30,7 @@
         return y + '-' + m + '-' + d;
     }
 
-    function calculate(startStr, endStr, weeklyOffDay, holidaySet, periodEndStr) {
+    function calculate(startStr, endStr, weeklyOffDay, holidaySet, periodEndStr, deductsQuota) {
         var start = parseYmd(startStr);
         var end = parseYmd(endStr);
 
@@ -42,8 +42,8 @@
             return { valid: false, error: 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.' };
         }
 
-        if (periodEndStr && endStr > periodEndStr) {
-            return { valid: false, error: 'Pengajuan melewati batas periode kuota (' + periodEndStr + '). Pecah pengajuan per periode.' };
+        if (periodEndStr && deductsQuota && endStr > periodEndStr) {
+            return { valid: false, error: 'Pengajuan melewati batas masa berlaku kuota (' + periodEndStr + ').' };
         }
 
         var calendarDays = 0;
@@ -163,7 +163,8 @@
                 endInput ? endInput.value : '',
                 employee ? employee.weeklyOffDay : null,
                 holidays,
-                options.periodEnd || null
+                options.periodEnd || null,
+                type.deductsQuota
             );
 
             var payload = {

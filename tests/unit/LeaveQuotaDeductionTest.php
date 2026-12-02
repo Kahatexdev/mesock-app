@@ -50,7 +50,7 @@ final class LeaveQuotaDeductionTest extends CIUnitTestCase
             'id'          => ['type' => 'INTEGER', 'auto_increment' => true],
             'employee_id' => ['type' => 'INTEGER'],
             'year'        => ['type' => 'INTEGER'],
-            'quota'       => ['type' => 'INTEGER', 'default' => 12],
+            'quota'       => ['type' => 'INTEGER', 'default' => 8],
             'carry_over'  => ['type' => 'INTEGER', 'default' => 0],
             'note'        => ['type' => 'VARCHAR', 'constraint' => 255, 'null' => true],
             'created_at'  => ['type' => 'DATETIME', 'null' => true],
@@ -101,5 +101,14 @@ final class LeaveQuotaDeductionTest extends CIUnitTestCase
         $this->assertSame(2, $summary['used']);
         $this->assertSame(1, $summary['pending']);
         $this->assertSame(5, $summary['remaining']);
+
+        // Setelah masa berlaku 8 bulan habis (bulan ke-9 s/d 12), sisa cuti menjadi 0 sampai reset tgl masuk.
+        $emp     = ['id' => 1, 'nik' => '', 'hire_date' => '2026-01-01'];
+        $active  = (new LeaveCalculator())->summaryForEmployee($emp, null, '2026-08-31');
+        $expired = (new LeaveCalculator())->summaryForEmployee($emp, null, '2026-09-01');
+        $this->assertFalse($active['is_expired']);
+        $this->assertSame(5, $active['remaining']);
+        $this->assertTrue($expired['is_expired']);
+        $this->assertSame(0, $expired['remaining']);
     }
 }

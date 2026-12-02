@@ -7,7 +7,8 @@ use CodeIgniter\Config\BaseConfig;
 class Cuti extends BaseConfig
 {
     public int $defaultAnnualQuota = 8;
-    public int $quotaResetMonths = 8;
+    public int $quotaValidityMonths = 8;
+    public int $quotaResetMonths = 12;
     public bool $allowCarryOver = false;
     public array $hrisDeductingLetterTypes = ['T'];
 
