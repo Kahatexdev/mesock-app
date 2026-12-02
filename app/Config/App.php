@@ -180,7 +180,39 @@ class App extends BaseConfig
      *
      * @var array<string, string>
      */
-    public array $proxyIPs = [];
+    public array $proxyIPs = [
+        '127.0.0.1' => 'CF-Connecting-IP',
+        '::1'       => 'CF-Connecting-IP',
+    ];
+
+    /**
+     * Izinkan akses dari domain publik (Cloudflare Tunnel) sekaligus jaringan LAN.
+     */
+    public function __construct()
+    {
+        parent::__construct();
+
+        if (! is_cli() && isset($_SERVER['HTTP_HOST'])) {
+            $hostOnly = strtolower(explode(':', $_SERVER['HTTP_HOST'], 2)[0]);
+
+            $allowedHosts = [
+                'cuti.ruangrp.site',
+                'socks-app.kahatex-cj.lokal',
+                '172.23.44.14',
+                'localhost',
+                '127.0.0.1',
+            ];
+
+            if (in_array($hostOnly, $allowedHosts, true)) {
+                $isHttps = (! empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                    || strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+
+                $scheme        = ($hostOnly === 'cuti.ruangrp.site' || $isHttps) ? 'https' : 'http';
+                $basePath      = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+                $this->baseURL = $scheme . '://' . $_SERVER['HTTP_HOST'] . $basePath . '/';
+            }
+        }
+    }
 
     /**
      * --------------------------------------------------------------------------

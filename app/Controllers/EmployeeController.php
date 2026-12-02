@@ -18,6 +18,24 @@ class EmployeeController extends BaseController
         'sabtu' => 6,
     ];
 
+    public function data()
+    {
+        $request = service('request');
+        $search  = $request->getGet('search');
+        $order   = $request->getGet('order');
+
+        $payload = (new EmployeeModel())->datatable([
+            'draw'      => (int) $request->getGet('draw'),
+            'start'     => (int) $request->getGet('start'),
+            'length'    => $request->getGet('length') !== null ? (int) $request->getGet('length') : 25,
+            'search'    => is_array($search) ? (string) ($search['value'] ?? '') : '',
+            'order_col' => is_array($order) && isset($order[0]['column']) ? (int) $order[0]['column'] : 0,
+            'order_dir' => is_array($order) && isset($order[0]['dir']) ? (string) $order[0]['dir'] : 'asc',
+        ]);
+
+        return $this->response->setJSON($payload);
+    }
+
     public function bulk()
     {
         return view('master/employees_bulk', [
