@@ -20,7 +20,7 @@ class PortalController extends BaseController
             return redirect()->to('/cuti/masuk')->with('error', 'Data karyawan tidak ditemukan. Silakan masuk ulang.');
         }
 
-        $quota  = (new LeaveCalculator())->summary((int) $employee['id'], (int) date('Y'));
+        $quota  = (new LeaveCalculator())->summaryForEmployee($employee);
         $recent = (new LeaveRequestModel())->getForEmployee((int) $employee['id'], 3);
 
         return view('pwa/dashboard', [
@@ -79,6 +79,7 @@ class PortalController extends BaseController
         return view('pwa/profile', [
             'title'    => 'Profil',
             'employee' => $employee,
+            'quota'    => (new LeaveCalculator())->summaryForEmployee($employee),
         ]);
     }
 

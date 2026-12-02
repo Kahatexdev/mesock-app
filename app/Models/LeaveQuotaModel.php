@@ -11,7 +11,7 @@ class LeaveQuotaModel extends Model
     protected $useAutoIncrement = true;
     protected $returnType       = 'array';
 
-    protected $allowedFields = ['employee_id', 'year', 'quota', 'carry_over', 'note'];
+    protected $allowedFields = ['employee_id', 'year', 'period_start', 'period_end', 'quota', 'carry_over', 'note'];
 
     protected $useTimestamps = true;
     protected $dateFormat    = 'datetime';
@@ -29,29 +29,45 @@ class LeaveQuotaModel extends Model
     {
         return $this->where('employee_id', $employeeId)
             ->where('year', $year)
+            ->orderBy('period_start', 'DESC')
+            ->first();
+    }
+
+    public function getForPeriod(int $employeeId, string $periodStart): ?array
+    {
+        return $this->where('employee_id', $employeeId)
+            ->where('period_start', $periodStart)
             ->first();
     }
 
     public function getOrCreate(int $employeeId, int $year): array
     {
-        $row = $this->getFor($employeeId, $year);
+        return $this->getOrCreateForPeriod($employeeId, $year . '-01-01', $year . '-12-31');
+    }
+
+    public function getOrCreateForPeriod(int $employeeId, string $periodStart, string $periodEnd): array
+    {
+        $row = $this->getForPeriod($employeeId, $periodStart);
 
         if ($row !== null) {
             return $row;
         }
 
         $defaultQuota = (int) config('Cuti')->defaultAnnualQuota;
+        $periodYear   = (int) substr($periodStart, 0, 4);
 
         $id = $this->insert([
-            'employee_id' => $employeeId,
-            'year'        => $year,
-            'quota'       => $defaultQuota,
-            'carry_over'  => 0,
+            'employee_id'  => $employeeId,
+            'year'         => $periodYear,
+            'period_start' => $periodStart,
+            'period_end'   => $periodEnd,
+            'quota'        => $defaultQuota,
+            'carry_over'   => 0,
         ]);
 
         if (! $id) {
             // Mungkin kalah race dengan request lain yang baru membuat baris yang sama.
-            $row = $this->getFor($employeeId, $year);
+            $row = $this->getForPeriod($employeeId, $periodStart);
 
             if ($row !== null) {
                 return $row;

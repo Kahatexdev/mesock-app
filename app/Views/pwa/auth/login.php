@@ -26,7 +26,7 @@
 <main class="pwa-login-wrap">
     <div class="pwa-login-card">
         <div class="pwa-login-brand">ME Socks <span>Cuti</span></div>
-        <p class="pwa-login-sub">Masuk dengan NIK dan tanggal lahir untuk melihat sisa cuti atau mengajukan izin.</p>
+        <p class="pwa-login-sub">Masukkan NIK dan tanggal lahir sesuai data HRIS. Akun Anda akan aktif otomatis saat pertama kali masuk.</p>
 
         <?php if (session()->getFlashdata('error')) : ?>
             <div class="alert alert-danger" role="alert" aria-live="polite"><?= esc(session()->getFlashdata('error')) ?></div>
@@ -58,7 +58,7 @@
             <button type="submit" class="btn btn-primary w-100 pwa-btn-primary" data-loading-label="Memeriksa data...">Masuk</button>
         </form>
 
-        <p class="pwa-login-help">Data belum terdaftar atau tanggal lahir salah? Hubungi HRD.</p>
+        <p class="pwa-login-help">NIK atau tanggal lahir tidak cocok dengan data HRIS? Hubungi HRD.</p>
         <p class="text-center mb-0"><a href="<?= site_url('login') ?>" class="pwa-login-admin-link">Masuk sebagai Admin / Staff</a></p>
     </div>
 </main>

@@ -3,9 +3,10 @@
 namespace App\Controllers\Cuti;
 
 use App\Controllers\BaseController;
+use App\Libraries\EmployeeProvisioner;
 use App\Libraries\HrsClient;
+use App\Libraries\LeaveCalculator;
 use App\Models\EmployeeModel;
-use App\Models\UserProfileModel;
 
 class AuthController extends BaseController
 {
@@ -72,7 +73,14 @@ class AuthController extends BaseController
         }
 
         try {
-            $user = $this->provision($employee);
+            // Pastikan baris kuota periode 8 bulan aktif tersedia (reset otomatis per tanggal masuk).
+            (new LeaveCalculator())->summaryForEmployee($employee);
+        } catch (\Throwable $e) {
+            log_message('error', 'Inisialisasi kuota periode saat login gagal: ' . $e->getMessage());
+        }
+
+        try {
+            $user = (new EmployeeProvisioner())->provision($employee);
         } catch (\Throwable $e) {
             log_message('error', 'Cuti provisioning gagal: ' . $e->getMessage());
 
@@ -106,57 +114,5 @@ class AuthController extends BaseController
         session()->setFlashdata('error', 'Anda masih masuk. Keluar dulu untuk masuk dengan akun lain.');
 
         return redirect()->to($target);
-    }
-
-    private function provision(array $employee)
-    {
-        $users = auth()->getProvider();
-        $user  = $users->where('username', $employee['nik'])->first();
-
-        if ($user === null) {
-            $user = $users->createNewUser([
-                'username' => $employee['nik'],
-                'email'    => $employee['nik'] . '@hrs.local',
-                'password' => bin2hex(random_bytes(32)),
-                'active'   => 1,
-            ]);
-
-            $users->save($user);
-
-            if (! $user->id) {
-                $user = $users->where('username', $employee['nik'])->first();
-            }
-        }
-
-        if ($user === null || ! (bool) $user->active) {
-            return null;
-        }
-
-        if (! $user->inGroup('karyawan')) {
-            $user->addGroup('karyawan');
-        }
-
-        $profileModel = new UserProfileModel();
-        $profile      = $profileModel->where('user_id', $user->id)->first();
-
-        $profileData = [
-            'user_id'     => $user->id,
-            'employee_id' => $employee['nik'],
-            'team_id'     => $employee['team_id'] !== null ? (int) $employee['team_id'] : null,
-            'fullname'    => $employee['name'],
-            'is_active'   => 1,
-        ];
-
-        if ($profile) {
-            $profileData['id'] = $profile['id'];
-
-            if (! $profileModel->update($profile['id'], $profileData)) {
-                throw new \RuntimeException('Gagal memperbarui profil user.');
-            }
-        } elseif (! $profileModel->insert($profileData)) {
-            throw new \RuntimeException('Gagal membuat profil user.');
-        }
-
-        return $user;
     }
 }

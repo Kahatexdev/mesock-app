@@ -43,8 +43,12 @@ class LeaveWorkflow
             throw new \RuntimeException('Tanggal mulai dan selesai wajib diisi.');
         }
 
-        if ($this->calculator->isCrossYear($startDate, $endDate) && ! config('Cuti')->allowCrossYear) {
-            throw new \RuntimeException('Pengajuan lintas tahun harus dipecah per tahun.');
+        $period = $this->calculator->activePeriod($employee['hire_date'] ?? null, $startDate);
+
+        if ($endDate > $period['period_end']) {
+            throw new \RuntimeException(
+                'Pengajuan melewati tanggal reset kuota (' . $period['reset_date'] . '). Pecah pengajuan per periode.'
+            );
         }
 
         $effectiveDays = $this->calculator->calculate($startDate, $endDate, $employee['weekly_off_day'] !== null ? (int) $employee['weekly_off_day'] : null);
@@ -58,8 +62,7 @@ class LeaveWorkflow
         }
 
         if ((bool) $type['deducts_quota']) {
-            $year    = (int) substr($startDate, 0, 4);
-            $summary = $this->calculator->summary($employeeId, $year);
+            $summary = $this->calculator->summaryForEmployee($employee, null, $startDate);
 
             if ($effectiveDays > $summary['remaining']) {
                 throw new \RuntimeException('Sisa kuota cuti tidak mencukupi (tersedia ' . $summary['remaining'] . ' hari).');

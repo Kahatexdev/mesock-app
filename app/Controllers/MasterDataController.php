@@ -99,6 +99,7 @@ class MasterDataController extends BaseController
                     ['name' => 'name', 'label' => 'Nama Karyawan', 'type' => 'text', 'required' => true],
                     ['name' => 'nik', 'label' => 'NIK', 'type' => 'text'],
                     ['name' => 'birth_date', 'label' => 'Tanggal Lahir', 'type' => 'date'],
+                    ['name' => 'hire_date', 'label' => 'Tanggal Masuk', 'type' => 'date'],
                     ['name' => 'card_code', 'label' => 'Kode Kartu', 'type' => 'text'],
                     ['name' => 'shift', 'label' => 'Shift', 'type' => 'text'],
                     ['name' => 'team_id', 'label' => 'Tim', 'type' => 'select', 'options' => $this->teamOptions()],

@@ -16,7 +16,9 @@ $isCritical = $remaining <= 1;
 
 <div class="pwa-ticket <?= $isCritical ? 'is-critical' : '' ?>">
     <div class="pwa-ticket-head">
-        <p class="pwa-ticket-label">Sisa cuti <?= (int) $quota['year'] ?></p>
+        <p class="pwa-ticket-label">
+            Sisa cuti (<?= esc(leave_date_range_id($quota['period_start'] ?? ($quota['year'] . '-01-01'), $quota['period_end'] ?? ($quota['year'] . '-12-31'))) ?>)
+        </p>
         <div class="pwa-ticket-value">
             <span class="pwa-ticket-number"><?= $remaining ?></span>
             <span class="pwa-ticket-unit">hari</span>
@@ -25,7 +27,8 @@ $isCritical = $remaining <= 1;
 
     <?php if ($isCritical) : ?>
         <p class="pwa-ticket-warning">
-            <?= $remaining === 0 ? 'Kuota tahunan habis.' : 'Kuota tinggal 1 hari.' ?> Hubungi HRD bila perlu penyesuaian.
+            <?= $remaining === 0 ? 'Kuota periode ini habis.' : 'Kuota tinggal 1 hari.' ?>
+            <?= ! empty($quota['reset_date']) ? 'Reset pada ' . esc(leave_date_id($quota['reset_date'])) . '.' : 'Hubungi HRD bila perlu penyesuaian.' ?>
         </p>
     <?php endif; ?>
 
@@ -41,8 +44,8 @@ $isCritical = $remaining <= 1;
             <span class="value"><?= (int) $quota['pending'] ?> hari</span>
         </div>
         <div>
-            <span class="label">Kuota</span>
-            <span class="value"><?= (int) $quota['total'] ?> hari</span>
+            <span class="label">Reset</span>
+            <span class="value"><?= ! empty($quota['reset_date']) ? esc(leave_date_id($quota['reset_date'])) : ((int) $quota['total'] . ' hr') ?></span>
         </div>
     </div>
 </div>

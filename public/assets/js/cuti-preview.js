@@ -30,7 +30,7 @@
         return y + '-' + m + '-' + d;
     }
 
-    function calculate(startStr, endStr, weeklyOffDay, holidaySet) {
+    function calculate(startStr, endStr, weeklyOffDay, holidaySet, periodEndStr) {
         var start = parseYmd(startStr);
         var end = parseYmd(endStr);
 
@@ -42,8 +42,8 @@
             return { valid: false, error: 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.' };
         }
 
-        if (start.getFullYear() !== end.getFullYear()) {
-            return { valid: false, error: 'Pengajuan lintas tahun harus dipecah per tahun.' };
+        if (periodEndStr && endStr > periodEndStr) {
+            return { valid: false, error: 'Pengajuan melewati batas periode kuota (' + periodEndStr + '). Pecah pengajuan per periode.' };
         }
 
         var calendarDays = 0;
@@ -162,7 +162,8 @@
                 startInput ? startInput.value : '',
                 endInput ? endInput.value : '',
                 employee ? employee.weeklyOffDay : null,
-                holidays
+                holidays,
+                options.periodEnd || null
             );
 
             var payload = {
