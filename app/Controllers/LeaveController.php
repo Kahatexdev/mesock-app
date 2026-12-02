@@ -2,8 +2,11 @@
 
 namespace App\Controllers;
 
+use App\Libraries\LeaveCalculator;
 use App\Libraries\LeaveWorkflow;
 use App\Models\EmployeeModel;
+use App\Models\HolidayModel;
+use App\Models\LeaveRequestLogModel;
 use App\Models\LeaveRequestModel;
 use App\Models\LeaveTypeModel;
 use App\Models\TeamModel;
@@ -47,10 +50,28 @@ class LeaveController extends BaseController
 
     public function create()
     {
+        $employees    = (new EmployeeModel())->getActiveWithTeam();
+        $year         = (int) date('Y');
+        $holidayModel = new HolidayModel();
+        $holidays     = array_values(array_unique(array_merge(
+            $holidayModel->getActiveDates($year),
+            $holidayModel->getActiveDates($year + 1)
+        )));
+
+        $calculator = new LeaveCalculator();
+        $quotaMap   = [];
+
+        foreach ($employees as $employee) {
+            $empId            = (int) $employee['id'];
+            $quotaMap[$empId] = $calculator->summary($empId, $year);
+        }
+
         return view('leaves/form', [
             'title'     => 'Catat Cuti / Izin',
             'types'     => (new LeaveTypeModel())->where('is_active', 1)->findAll(),
-            'employees' => (new EmployeeModel())->getActiveWithTeam(),
+            'employees' => $employees,
+            'holidays'  => $holidays,
+            'quotaMap'  => $quotaMap,
         ]);
     }
 
@@ -109,6 +130,8 @@ class LeaveController extends BaseController
             'conflicts'   => $conflicts,
             'teamSize'    => $teamSize,
             'hasWarning'  => $hasWarning,
+            'quota'       => (new LeaveCalculator())->summary((int) $leave['employee_id'], (int) substr($leave['start_date'], 0, 4)),
+            'logs'        => (new LeaveRequestLogModel())->getForLeave($id),
             'isSuperTeam' => true,
         ]);
     }
@@ -250,9 +273,20 @@ class LeaveController extends BaseController
             'color' => $t['color'],
         ], (new LeaveTypeModel())->orderBy('id', 'ASC')->findAll());
 
+        $holidayRows = (new HolidayModel())
+            ->where('is_active', 1)
+            ->where('holiday_date >=', date('Y-m-d', strtotime('-12 months')))
+            ->where('holiday_date <=', date('Y-m-d', strtotime('+12 months')))
+            ->findAll();
+
+        $holidays = [];
+        foreach ($holidayRows as $h) {
+            $holidays[$h['holiday_date']] = $h['name'];
+        }
+
         return view('leaves/calendar', [
             'title'          => 'Kalender Cuti',
-            'payload'        => ['teams' => $teamRows, 'employees' => $empRows, 'leaves' => $leaves, 'types' => $types],
+            'payload'        => ['teams' => $teamRows, 'employees' => $empRows, 'leaves' => $leaves, 'types' => $types, 'holidays' => $holidays],
             'teams'          => $teams,
             'selectedTeamId' => $teamId,
             'initialDate'    => $initialDate,

@@ -45,7 +45,7 @@ class LeaveRequestModel extends Model
         // nama karyawan di-alias "fullname" biar view lama tetap jalan
         return $this->select('
                 leave_requests.*,
-                employees.name as fullname, employees.team_id,
+                employees.name as fullname, employees.nik as employee_nik, employees.team_id,
                 teams.name as team_name, teams.max_leave_per_day,
                 leave_types.name as type_name, leave_types.color as type_color,
                 approver.fullname as approver_name,

@@ -4,11 +4,11 @@
 
 <?php
 $days = [0 => 'Minggu', 1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu'];
-$offDay = $employee['weekly_off_day'] !== null ? ($days[(int) $employee['weekly_off_day']] ?? '-') : 'Tidak diatur';
+$offDay = $employee['weekly_off_day'] !== null ? ($days[(int) $employee['weekly_off_day']] ?? '-') : 'Belum diatur';
 ?>
 
 <div class="pwa-card">
-    <h2>Profil</h2>
+    <h2>Profil karyawan</h2>
 
     <div class="pwa-detail-row">
         <span class="label">Nama</span>
@@ -36,9 +36,9 @@ $offDay = $employee['weekly_off_day'] !== null ? ($days[(int) $employee['weekly_
     <h2>Pasang Aplikasi</h2>
     <div class="pwa-install">
         <strong class="d-block">ME Socks Cuti</strong>
-        <p>Pasang di layar utama agar akses cuti lebih cepat.</p>
-        <button type="button" id="install-app" class="btn pwa-btn-primary w-100 d-none">Pasang aplikasi</button>
-        <p class="mb-0">Di iPhone: Bagikan &rarr; Tambah ke Layar Utama.</p>
+        <p id="pwa-install-status">Memeriksa status pemasangan...</p>
+        <button type="button" id="install-app" class="btn pwa-btn-primary w-100 d-none mb-2">Pasang aplikasi</button>
+        <p id="pwa-ios-hint" class="mb-0 d-none">Di iPhone/iPad: ketuk tombol Bagikan lalu pilih "Tambah ke Layar Utama".</p>
     </div>
 </div>
 
@@ -46,9 +46,9 @@ $offDay = $employee['weekly_off_day'] !== null ? ($days[(int) $employee['weekly_
     <a class="pwa-cta mb-3" href="<?= site_url('persetujuan/cuti') ?>">Buka Persetujuan Cuti</a>
 <?php endif; ?>
 
-<form action="<?= site_url('cuti/keluar') ?>" method="post" onsubmit="return confirm('Keluar dari aplikasi cuti?');">
+<form action="<?= site_url('cuti/keluar') ?>" method="post" onsubmit="return confirm('Keluar dari aplikasi cuti?');" data-submit-once>
     <?= csrf_field() ?>
-    <button type="submit" class="btn btn-outline-danger w-100">Keluar</button>
+    <button type="submit" class="btn btn-outline-danger w-100" data-loading-label="Keluar...">Keluar</button>
 </form>
 
 <?= $this->endSection() ?>

@@ -10,43 +10,48 @@ foreach ($offList as $row) {
     $byTeam[$key]['people'][] = $row;
 }
 ?>
-<div class="card">
-    <div class="card-header pb-0 d-flex justify-content-between align-items-center">
+<div class="cuti-card">
+    <div class="cuti-card-header">
         <div>
-            <h6 class="mb-0">Cuti & Sakit</h6>
-            <p class="text-xs text-secondary mb-0"><?= date('d M Y', strtotime($date)) ?></p>
+            <h2 class="cuti-card-title">Cuti &amp; Sakit Harian</h2>
+            <p class="mb-0" style="font-size: 0.78rem; color: var(--cuti-muted);"><?= esc(leave_date_id($date)) ?></p>
         </div>
-        <div class="d-flex align-items-center">
+        <div class="cuti-actions">
             <?php if (! empty($showDatePicker)) : ?>
-                <form method="get" class="me-2">
-                    <input type="date" name="date" value="<?= esc($date) ?>" class="form-control form-control-sm" onchange="this.form.submit()">
+                <form method="get" class="m-0">
+                    <input type="date" name="date" value="<?= esc($date) ?>" class="form-control form-control-sm" aria-label="Pilih tanggal ringkasan" onchange="this.form.submit()">
                 </form>
             <?php endif; ?>
-            <span class="badge <?= empty($offList) ? 'bg-gradient-success' : 'bg-gradient-warning' ?>"><?= count($offList) ?> orang</span>
+            <span class="cuti-stamp <?= empty($offList) ? 'is-approved' : 'is-pending' ?>">
+                <?= count($offList) ?> orang off
+            </span>
         </div>
     </div>
-    <div class="card-body">
+    <div class="cuti-card-body">
         <?php if (empty($offList)) : ?>
-            <p class="text-sm text-secondary mb-0">Tidak ada yang cuti/sakit, semua masuk.</p>
+            <p class="mb-0" style="font-size: 0.84rem; color: var(--cuti-muted);">Tidak ada karyawan yang cuti atau sakit pada tanggal ini.</p>
         <?php else : ?>
             <?php foreach ($byTeam as $teamId => $team) :
                 $size = (int) ($teamSizes[$teamId] ?? 0);
                 $off  = count($team['people']);
                 $over = $team['max'] !== null && $off > (int) $team['max'];
             ?>
-                <div class="mb-3">
-                    <p class="text-xs text-uppercase font-weight-bold mb-1">
-                        <?= esc($team['name']) ?>
-                        <span class="<?= $over ? 'text-danger' : 'text-secondary' ?>">
-                            &middot; <?= $off ?><?= $size ? ' dari ' . $size : '' ?> anggota
-                            <?= $over ? '(melebihi batas ' . (int) $team['max'] . ')' : '' ?>
+                <div class="mb-3 pb-2" style="border-bottom: 1px dashed var(--cuti-line);">
+                    <div class="cuti-team-bar">
+                        <strong style="font-size: 0.82rem;"><?= esc($team['name']) ?></strong>
+                        <span style="font-size: 0.76rem; font-weight: 600; color: <?= $over ? 'var(--cuti-danger)' : 'var(--cuti-muted)' ?>;">
+                            <?= $off ?><?= $size ? ' / ' . $size : '' ?> anggota
+                            <?= $over ? ' &middot; melebihi batas (' . (int) $team['max'] . ')' : '' ?>
                         </span>
-                    </p>
-                    <?php foreach ($team['people'] as $p) : ?>
-                        <span class="badge me-1 mb-1" style="background-color: <?= esc($p['type_color'] ?? '#8392AB') ?>;">
-                            <?= esc($p['fullname'] ?? '-') ?> &middot; <?= esc($p['type_name'] ?? '-') ?>
-                        </span>
-                    <?php endforeach; ?>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1">
+                        <?php foreach ($team['people'] as $p) : ?>
+                            <a href="<?= site_url('leaves/' . $p['id']) ?>" class="cuti-type-pill text-decoration-none">
+                                <span class="cuti-type-dot" style="background-color: <?= esc($p['type_color'] ?? '#8392AB') ?>;"></span>
+                                <?= esc($p['fullname'] ?? '-') ?> &middot; <?= esc($p['type_name'] ?? '-') ?>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
             <?php endforeach; ?>
         <?php endif; ?>

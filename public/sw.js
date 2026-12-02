@@ -1,16 +1,16 @@
-const STATIC_CACHE = 'cuti-static-v2';
+const STATIC_CACHE = 'cuti-static-v3';
 const BASE_URL = new URL('./', self.location).href;
 const OFFLINE_URL = new URL('./offline.html', self.location).href;
 
 const PRECACHE = [
     OFFLINE_URL,
     new URL('./assets/css/bootstrap.min.css', self.location).href,
-    new URL('./assets/css/soft-ui-dashboard.min.css', self.location).href,
-    new URL('./assets/css/open_sans_family.css', self.location).href,
     new URL('./assets/css/nucleo-icons.css', self.location).href,
     new URL('./assets/css/pwa.css', self.location).href,
     new URL('./assets/js/pwa.js', self.location).href,
+    new URL('./assets/js/cuti-preview.js', self.location).href,
     new URL('./assets/img/pwa/icon.svg', self.location).href,
+    new URL('./assets/img/pwa/icon-192.png', self.location).href,
 ];
 
 self.addEventListener('install', (event) => {

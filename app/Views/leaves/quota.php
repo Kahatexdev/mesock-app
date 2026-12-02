@@ -1,83 +1,189 @@
 <?= $this->extend('layouts/main') ?>
+
+<?= $this->section('styles') ?>
+<link rel="stylesheet" href="<?= base_url('assets/css/cuti-admin.css') ?>">
+<?= $this->endSection() ?>
+
 <?= $this->section('content') ?>
+<div class="cuti-admin">
+    <a href="<?= site_url('leaves') ?>" class="cuti-back-link">&larr; Kembali ke daftar cuti</a>
 
-<?php if (session()->getFlashdata('success')) : ?>
-    <div class="alert alert-success text-white"><?= esc(session()->getFlashdata('success')) ?></div>
-<?php endif; ?>
+    <?php if (session()->getFlashdata('success')) : ?>
+        <div class="cuti-notice is-success" role="status"><?= esc(session()->getFlashdata('success')) ?></div>
+    <?php endif; ?>
 
-<?php if (session()->getFlashdata('errors')) : ?>
-    <div class="alert alert-danger text-white"><?= esc(implode(' ', (array) session()->getFlashdata('errors'))) ?></div>
-<?php endif; ?>
+    <?php if (session()->getFlashdata('errors')) : ?>
+        <div class="cuti-notice is-danger" role="alert"><?= esc(implode(' ', (array) session()->getFlashdata('errors'))) ?></div>
+    <?php endif; ?>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h6 class="mb-0">Kuota Cuti <?= (int) $year ?></h6>
-    <a href="<?= site_url('leaves') ?>" class="btn btn-sm btn-outline-secondary mb-0">Kembali</a>
-</div>
-
-<form method="get" class="row g-2 mb-3">
-    <div class="col-md-3">
-        <select name="year" class="form-control" onchange="this.form.submit()">
-            <?php for ($y = (int) date('Y') - 2; $y <= (int) date('Y') + 2; $y++) : ?>
-                <option value="<?= $y ?>" <?= $y === (int) $year ? 'selected' : '' ?>><?= $y ?></option>
-            <?php endfor; ?>
-        </select>
+    <div class="cuti-page-head">
+        <div>
+            <h1 class="cuti-page-title">Ledger Kuota Cuti <?= (int) $year ?></h1>
+            <p class="cuti-page-sub"><?= count($rows) ?> karyawan aktif ditampilkan.</p>
+        </div>
     </div>
-    <div class="col-md-4">
-        <select name="team_id" class="form-control" onchange="this.form.submit()">
-            <option value="0">-- Semua Tim --</option>
-            <?php foreach ($teams as $team) : ?>
-                <option value="<?= (int) $team['id'] ?>" <?= (int) $team['id'] === (int) $teamId ? 'selected' : '' ?>><?= esc($team['name']) ?></option>
-            <?php endforeach; ?>
-        </select>
-    </div>
-</form>
 
-<?php if (empty($rows)) : ?>
-    <div class="alert alert-info text-white">Belum ada karyawan aktif pada filter ini.</div>
-<?php else : ?>
-    <?php foreach ($rows as $row) : ?>
-        <?php $employee = $row['employee']; $summary = $row['summary']; ?>
-        <div class="card mb-3">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                    <div>
-                        <strong><?= esc($employee['name']) ?></strong>
-                        <div class="text-muted small"><?= esc($employee['team_name'] ?? 'Tanpa tim') ?> &middot; NIK <?= esc($employee['nik'] ?? '-') ?></div>
-                    </div>
-                    <span class="badge bg-gradient-secondary">Sisa <?= (int) $summary['remaining'] ?> hari</span>
-                </div>
-
-                <div class="row g-2 mb-3 small text-muted">
-                    <div class="col">Terpakai: <?= (int) $summary['used'] ?> hari</div>
-                    <div class="col">Menunggu: <?= (int) $summary['pending'] ?> hari</div>
-                    <div class="col">Total kuota: <?= (int) $summary['total'] ?> hari</div>
-                </div>
-
-                <form action="<?= site_url('leaves/kuota') ?>" method="post" class="row g-2 align-items-end">
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="employee_id" value="<?= (int) $employee['id'] ?>">
-                    <input type="hidden" name="year" value="<?= (int) $year ?>">
-                    <input type="hidden" name="team_id" value="<?= (int) $teamId ?>">
-
-                    <div class="col-6 col-md-2">
-                        <label class="form-label small mb-1">Kuota</label>
-                        <input type="number" min="0" name="quota" class="form-control form-control-sm" value="<?= (int) $summary['quota'] ?>">
-                    </div>
-                    <div class="col-6 col-md-2">
-                        <label class="form-label small mb-1">Carry over</label>
-                        <input type="number" min="0" name="carry_over" class="form-control form-control-sm" value="<?= (int) $summary['carry_over'] ?>">
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label small mb-1">Catatan</label>
-                        <input type="text" name="note" class="form-control form-control-sm" placeholder="Opsional" value="<?= esc($row['quota']['note'] ?? '') ?>">
-                    </div>
-                    <div class="col-md-2">
-                        <button type="submit" class="btn btn-sm bg-gradient-primary mb-0">Simpan</button>
-                    </div>
-                </form>
+    <form method="get" class="cuti-filter-bar row g-2 align-items-end">
+        <div class="col-6 col-md-2">
+            <label for="quotaYear">Tahun</label>
+            <select name="year" id="quotaYear" class="form-select form-select-sm" onchange="this.form.submit()">
+                <?php for ($y = (int) date('Y') - 2; $y <= (int) date('Y') + 2; $y++) : ?>
+                    <option value="<?= $y ?>" <?= $y === (int) $year ? 'selected' : '' ?>><?= $y ?></option>
+                <?php endfor; ?>
+            </select>
+        </div>
+        <div class="col-6 col-md-3">
+            <label for="quotaTeam">Tim</label>
+            <select name="team_id" id="quotaTeam" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="0">Semua tim</option>
+                <?php foreach ($teams as $team) : ?>
+                    <option value="<?= (int) $team['id'] ?>" <?= (int) $team['id'] === (int) $teamId ? 'selected' : '' ?>><?= esc($team['name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label for="quotaSearch">Cari nama atau NIK</label>
+            <input type="search" id="quotaSearch" class="form-control form-control-sm" placeholder="Ketik nama atau NIK...">
+        </div>
+        <div class="col-md-3 d-flex align-items-center" style="min-height: 31px;">
+            <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" id="quotaLowOnly">
+                <label class="form-check-label mb-0" for="quotaLowOnly" style="font-size: 0.8rem; font-weight: 600;">
+                    Hanya sisa kritis (&le; 1 hari)
+                </label>
             </div>
         </div>
-    <?php endforeach; ?>
-<?php endif; ?>
+    </form>
 
+    <?php if (empty($rows)) : ?>
+        <div class="cuti-card">
+            <div class="cuti-card-body text-center py-4" style="color: var(--cuti-muted);">
+                Belum ada karyawan aktif pada filter ini.
+            </div>
+        </div>
+    <?php else : ?>
+        <?php foreach ($rows as $row) : $employee = $row['employee']; ?>
+            <form id="quotaForm-<?= (int) $employee['id'] ?>" action="<?= site_url('leaves/kuota') ?>" method="post" class="d-none">
+                <?= csrf_field() ?>
+                <input type="hidden" name="employee_id" value="<?= (int) $employee['id'] ?>">
+                <input type="hidden" name="year" value="<?= (int) $year ?>">
+                <input type="hidden" name="team_id" value="<?= (int) $teamId ?>">
+            </form>
+        <?php endforeach; ?>
+
+        <div class="cuti-card">
+            <div class="table-responsive">
+                <table class="table cuti-table" id="quotaLedgerTable">
+                    <thead>
+                        <tr>
+                            <th>Karyawan</th>
+                            <th style="min-width: 170px;">Pemakaian</th>
+                            <th>Sisa</th>
+                            <th style="width: 92px;">Kuota</th>
+                            <th style="width: 92px;">Carry over</th>
+                            <th style="min-width: 160px;">Catatan</th>
+                            <th class="text-end" style="width: 90px;">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($rows as $row) :
+                            $employee  = $row['employee'];
+                            $summary   = $row['summary'];
+                            $empId     = (int) $employee['id'];
+                            $formId    = 'quotaForm-' . $empId;
+                            $remaining = (int) $summary['remaining'];
+                            $total     = max(1, (int) $summary['total']);
+                            $usedPct   = min(100, round(((int) $summary['used'] / $total) * 100, 1));
+                            $pendPct   = min(100 - $usedPct, round(((int) $summary['pending'] / $total) * 100, 1));
+                            $searchKey = strtolower(trim(($employee['name'] ?? '') . ' ' . ($employee['nik'] ?? '') . ' ' . ($employee['team_name'] ?? '')));
+                        ?>
+                            <tr data-search="<?= esc($searchKey) ?>" data-remaining="<?= $remaining ?>">
+                                <td>
+                                    <div class="fw-bold"><?= esc($employee['name']) ?></div>
+                                    <div style="font-size: 0.75rem; color: var(--cuti-muted);">
+                                        <?= esc($employee['team_name'] ?? 'Tanpa tim') ?> &middot; NIK <?= esc($employee['nik'] ?? '-') ?>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="cuti-quota-meter mb-1" aria-hidden="true">
+                                        <span class="bar-used" style="width: <?= $usedPct ?>%;"></span>
+                                        <span class="bar-pending" style="width: <?= $pendPct ?>%;"></span>
+                                    </div>
+                                    <div style="font-size: 0.74rem; color: var(--cuti-muted);">
+                                        Terpakai <?= (int) $summary['used'] ?> &middot; Tunggu <?= (int) $summary['pending'] ?> &middot; Total <?= (int) $summary['total'] ?>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="cuti-stamp <?= $remaining <= 1 ? 'is-pending' : 'is-approved' ?>">
+                                        <?= $remaining ?> hari
+                                    </span>
+                                </td>
+                                <td>
+                                    <input type="number" min="0" name="quota" form="<?= $formId ?>" class="form-control form-control-sm" aria-label="Kuota <?= esc($employee['name']) ?>" value="<?= (int) $summary['quota'] ?>">
+                                </td>
+                                <td>
+                                    <input type="number" min="0" name="carry_over" form="<?= $formId ?>" class="form-control form-control-sm" aria-label="Carry over <?= esc($employee['name']) ?>" value="<?= (int) $summary['carry_over'] ?>">
+                                </td>
+                                <td>
+                                    <input type="text" name="note" form="<?= $formId ?>" class="form-control form-control-sm" placeholder="Opsional" aria-label="Catatan <?= esc($employee['name']) ?>" value="<?= esc($row['quota']['note'] ?? '') ?>">
+                                </td>
+                                <td class="text-end">
+                                    <button type="submit" form="<?= $formId ?>" class="cuti-btn-ink" style="min-height: 32px; padding: 0 12px;">Simpan</button>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="quotaFilteredEmpty" class="cuti-card d-none">
+            <div class="cuti-card-body text-center py-4" style="color: var(--cuti-muted);">
+                Tidak ada karyawan yang cocok dengan pencarian atau filter ini.
+            </div>
+        </div>
+    <?php endif; ?>
+</div>
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var searchInput = document.getElementById('quotaSearch');
+    var lowOnly = document.getElementById('quotaLowOnly');
+    var rows = document.querySelectorAll('#quotaLedgerTable tbody tr');
+    var emptyBox = document.getElementById('quotaFilteredEmpty');
+
+    if (!rows.length) {
+        return;
+    }
+
+    function filterRows() {
+        var q = searchInput ? searchInput.value.trim().toLowerCase() : '';
+        var onlyLow = lowOnly ? lowOnly.checked : false;
+        var visible = 0;
+
+        rows.forEach(function (row) {
+            var hay = row.getAttribute('data-search') || '';
+            var rem = Number(row.getAttribute('data-remaining') || '0');
+            var show = (!q || hay.indexOf(q) !== -1) && (!onlyLow || rem <= 1);
+            row.classList.toggle('d-none', !show);
+            if (show) {
+                visible++;
+            }
+        });
+
+        if (emptyBox) {
+            emptyBox.classList.toggle('d-none', visible > 0);
+        }
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', filterRows);
+    }
+    if (lowOnly) {
+        lowOnly.addEventListener('change', filterRows);
+    }
+});
+</script>
 <?= $this->endSection() ?>

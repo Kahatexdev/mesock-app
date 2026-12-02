@@ -1,107 +1,113 @@
 <?= $this->extend('layouts/main') ?>
+
+<?= $this->section('styles') ?>
+<link rel="stylesheet" href="<?= base_url('assets/css/cuti-admin.css') ?>">
+<?= $this->endSection() ?>
+
 <?= $this->section('content') ?>
+<div class="cuti-admin">
+    <?php if (session()->getFlashdata('success')) : ?>
+        <div class="cuti-notice is-success" role="status"><?= esc(session()->getFlashdata('success')) ?></div>
+    <?php endif; ?>
 
-<?php
-$actionLabels = [
-    'submitted' => 'Diajukan',
-    'approved'  => 'Disetujui',
-    'rejected'  => 'Ditolak',
-    'cancelled' => 'Dibatalkan',
-];
-?>
+    <?php if (session()->getFlashdata('error')) : ?>
+        <div class="cuti-notice is-danger" role="alert"><?= esc(session()->getFlashdata('error')) ?></div>
+    <?php endif; ?>
 
-<?php if (session()->getFlashdata('success')) : ?>
-    <div class="alert alert-success text-white"><?= esc(session()->getFlashdata('success')) ?></div>
-<?php endif; ?>
+    <a href="<?= site_url('persetujuan/cuti') ?>" class="cuti-back-link">&larr; Kembali ke antrean persetujuan</a>
 
-<?php if (session()->getFlashdata('error')) : ?>
-    <div class="alert alert-danger text-white"><?= esc(session()->getFlashdata('error')) ?></div>
-<?php endif; ?>
-
-<a href="<?= site_url('persetujuan/cuti') ?>" class="text-sm text-secondary d-inline-block mb-3">&larr; Kembali</a>
-
-<div class="row">
-    <div class="col-lg-7">
-        <div class="card mb-4">
-            <div class="card-header pb-0 d-flex justify-content-between align-items-start">
-                <div>
-                    <h6 class="mb-1"><?= esc($leave['fullname'] ?? '-') ?></h6>
-                    <p class="text-xs text-secondary mb-0"><?= esc($leave['team_name'] ?? 'Tanpa tim') ?></p>
-                </div>
-                <?= leave_status_badge($leave['status']) ?>
-            </div>
-            <div class="card-body text-sm">
-                <p class="mb-2"><b>Jenis:</b>
-                    <span class="badge" style="background-color: <?= esc($leave['type_color'] ?? '#8392AB') ?>;"><?= esc($leave['type_name'] ?? '-') ?></span>
-                </p>
-                <p class="mb-2"><b>Tanggal:</b>
-                    <?= date('d M Y', strtotime($leave['start_date'])) ?>
-                    <?= $leave['start_date'] !== $leave['end_date'] ? ' &ndash; ' . date('d M Y', strtotime($leave['end_date'])) : '' ?>
-                </p>
-                <p class="mb-2"><b>Hari efektif:</b> <?= (int) ($leave['effective_days'] ?? leave_days($leave['start_date'], $leave['end_date'])) ?> hari</p>
-                <p class="mb-2"><b>Alasan:</b> <?= $leave['reason'] ? nl2br(esc($leave['reason'])) : '-' ?></p>
-                <p class="mb-2"><b>Diajukan oleh:</b> <?= esc($leave['requester_name'] ?? '-') ?>, <?= date('d M Y H:i', strtotime($leave['created_at'])) ?></p>
-                <?php if (! empty($leave['attachment_path'])) : ?>
-                    <p class="mb-0"><b>Lampiran:</b>
-                        <a href="<?= site_url('cuti/lampiran/' . $leave['id']) ?>" target="_blank" rel="noopener"><?= esc($leave['attachment_name'] ?? 'Lihat lampiran') ?></a>
-                    </p>
-                <?php endif; ?>
-            </div>
+    <div class="cuti-page-head">
+        <div>
+            <h1 class="cuti-page-title"><?= esc($leave['fullname'] ?? '-') ?></h1>
+            <p class="cuti-page-sub">
+                <?= esc($leave['team_name'] ?? 'Tanpa tim') ?><?= ! empty($leave['employee_nik']) ? ' &middot; NIK ' . esc($leave['employee_nik']) : '' ?>
+            </p>
         </div>
-
-        <?php if ($leave['status'] === 'pending') : ?>
-            <div class="card mb-4">
-                <div class="card-body">
-                    <form action="<?= site_url('persetujuan/cuti/' . $leave['id'] . '/setujui') ?>" method="post" class="mb-3">
-                        <?= csrf_field() ?>
-                        <input type="text" name="approval_note" class="form-control mb-2" placeholder="Catatan (opsional)">
-                        <button type="submit" class="btn bg-gradient-success w-100 mb-0">Setujui</button>
-                    </form>
-
-                    <form action="<?= site_url('persetujuan/cuti/' . $leave['id'] . '/tolak') ?>" method="post">
-                        <?= csrf_field() ?>
-                        <input type="text" name="approval_note" class="form-control mb-2" placeholder="Alasan penolakan (wajib)" required>
-                        <button type="submit" class="btn btn-outline-danger w-100 mb-0">Tolak</button>
-                    </form>
-                </div>
-            </div>
-        <?php endif; ?>
+        <?= leave_status_badge($leave['status'], true) ?>
     </div>
 
-    <div class="col-lg-5">
-        <div class="card mb-4">
-            <div class="card-header pb-0">
-                <h6 class="mb-0">Kuota Tahun <?= (int) $quota['year'] ?></h6>
+    <div class="row g-3">
+        <div class="col-lg-5">
+            <div class="cuti-card">
+                <div class="cuti-card-header">
+                    <h2 class="cuti-card-title">Ringkasan Pengajuan</h2>
+                </div>
+                <div class="cuti-card-body">
+                    <div class="cuti-ledger-row">
+                        <span class="label">Jenis cuti</span>
+                        <span class="value">
+                            <span class="cuti-type-pill">
+                                <span class="cuti-type-dot" style="background-color: <?= esc($leave['type_color'] ?? '#8392AB') ?>;"></span>
+                                <?= esc($leave['type_name'] ?? '-') ?>
+                            </span>
+                        </span>
+                    </div>
+                    <div class="cuti-ledger-row">
+                        <span class="label">Rentang tanggal</span>
+                        <span class="value"><?= esc(leave_date_range_id($leave['start_date'], $leave['end_date'])) ?></span>
+                    </div>
+                    <div class="cuti-ledger-row">
+                        <span class="label">Hari efektif</span>
+                        <span class="value"><?= (int) ($leave['effective_days'] ?? leave_days($leave['start_date'], $leave['end_date'])) ?> hari (<?= leave_days($leave['start_date'], $leave['end_date']) ?> kalender)</span>
+                    </div>
+                    <div class="cuti-ledger-row">
+                        <span class="label">Alasan</span>
+                        <span class="value"><?= $leave['reason'] ? nl2br(esc($leave['reason'])) : '-' ?></span>
+                    </div>
+                    <div class="cuti-ledger-row">
+                        <span class="label">Diajukan oleh</span>
+                        <span class="value"><?= esc($leave['requester_name'] ?? '-') ?>, <?= esc(leave_date_id($leave['created_at'])) ?> <?= date('H:i', strtotime($leave['created_at'])) ?></span>
+                    </div>
+                    <?php if (! empty($leave['attachment_path'])) : ?>
+                        <div class="cuti-ledger-row">
+                            <span class="label">Lampiran</span>
+                            <span class="value">
+                                <a href="<?= site_url('cuti/lampiran/' . $leave['id']) ?>" target="_blank" rel="noopener"><?= esc($leave['attachment_name'] ?? 'Lihat lampiran') ?></a>
+                            </span>
+                        </div>
+                    <?php endif; ?>
+                </div>
             </div>
-            <div class="card-body text-sm">
-                <p class="mb-2"><b>Total:</b> <?= (int) $quota['total'] ?> hari</p>
-                <p class="mb-2"><b>Terpakai:</b> <?= (int) $quota['used'] ?> hari</p>
-                <p class="mb-2"><b>Menunggu:</b> <?= (int) $quota['pending'] ?> hari</p>
-                <p class="mb-0"><b>Sisa:</b> <?= (int) $quota['remaining'] ?> hari</p>
-            </div>
+
+            <?php if ($leave['status'] === 'pending') : ?>
+                <div class="cuti-card">
+                    <div class="cuti-card-header">
+                        <h2 class="cuti-card-title">Keputusan Staff</h2>
+                    </div>
+                    <div class="cuti-card-body">
+                        <?php if (! empty($hasWarning)) : ?>
+                            <div class="cuti-notice is-pending mb-3">
+                                <span>Terdapat tanggal yang melewati batas cuti tim atau seluruh anggota off. Periksa tabel kondisi tim sebelum menyetujui.</span>
+                            </div>
+                        <?php endif; ?>
+                        <form action="<?= site_url('persetujuan/cuti/' . $leave['id'] . '/setujui') ?>" method="post" class="mb-3"
+                            <?= ! empty($hasWarning) ? 'onsubmit="return confirm(\'Tim ini kelebihan cuti / semua anggota off di beberapa tanggal. Tetap setujui?\');"' : '' ?>>
+                            <?= csrf_field() ?>
+                            <label for="spvApproveNote" class="cuti-form-label">Catatan persetujuan (opsional)</label>
+                            <input type="text" id="spvApproveNote" name="approval_note" class="form-control mb-2" placeholder="Tambahkan catatan bila perlu">
+                            <button type="submit" class="btn cuti-btn-success w-100 mb-0">Setujui pengajuan</button>
+                        </form>
+
+                        <form action="<?= site_url('persetujuan/cuti/' . $leave['id'] . '/tolak') ?>" method="post">
+                            <?= csrf_field() ?>
+                            <label for="spvRejectNote" class="cuti-form-label">Alasan penolakan (wajib)</label>
+                            <input type="text" id="spvRejectNote" name="approval_note" class="form-control mb-2" placeholder="Tulis alasan penolakan..." required>
+                            <button type="submit" class="btn cuti-btn-danger-outline w-100 mb-0">Tolak pengajuan</button>
+                        </form>
+                    </div>
+                </div>
+            <?php endif; ?>
         </div>
 
-        <div class="card">
-            <div class="card-header pb-0">
-                <h6 class="mb-0">Riwayat Proses</h6>
-            </div>
-            <div class="card-body text-sm">
-                <?php if (empty($logs)) : ?>
-                    <p class="text-secondary mb-0">Belum ada catatan proses.</p>
-                <?php else : ?>
-                    <?php foreach ($logs as $log) : ?>
-                        <div class="d-flex justify-content-between gap-2 py-2 border-bottom">
-                            <div>
-                                <b><?= esc($actionLabels[$log['action']] ?? $log['action']) ?></b>
-                                <div class="text-xs text-secondary"><?= esc($log['actor_name'] ?? 'Sistem') ?></div>
-                            </div>
-                            <span class="text-xs text-secondary text-nowrap"><?= date('d M Y H:i', strtotime($log['created_at'])) ?></span>
-                        </div>
-                    <?php endforeach; ?>
-                <?php endif; ?>
-            </div>
+        <div class="col-lg-7">
+            <?= view('leaves/_detail_sidebar', [
+                'quota'     => $quota,
+                'logs'      => $logs,
+                'conflicts' => $conflicts ?? [],
+                'leave'     => $leave,
+                'teamSize'  => $teamSize ?? 0,
+            ]) ?>
         </div>
     </div>
 </div>
-
 <?= $this->endSection() ?>

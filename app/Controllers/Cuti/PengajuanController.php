@@ -6,6 +6,7 @@ use App\Controllers\BaseController;
 use App\Libraries\CurrentEmployee;
 use App\Libraries\LeaveCalculator;
 use App\Libraries\LeaveWorkflow;
+use App\Models\HolidayModel;
 use App\Models\LeaveRequestModel;
 use App\Models\LeaveTypeModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
@@ -20,11 +21,19 @@ class PengajuanController extends BaseController
             return redirect()->to('/cuti/masuk')->with('error', 'Data karyawan tidak ditemukan. Silakan masuk ulang.');
         }
 
+        $year         = (int) date('Y');
+        $holidayModel = new HolidayModel();
+        $holidays     = array_values(array_unique(array_merge(
+            $holidayModel->getActiveDates($year),
+            $holidayModel->getActiveDates($year + 1)
+        )));
+
         return view('pwa/form', [
             'title'    => 'Ajukan Cuti',
             'employee' => $employee,
             'types'    => (new LeaveTypeModel())->where('is_active', 1)->findAll(),
-            'quota'    => (new LeaveCalculator())->summary((int) $employee['id'], (int) date('Y')),
+            'quota'    => (new LeaveCalculator())->summary((int) $employee['id'], $year),
+            'holidays' => $holidays,
         ]);
     }
 

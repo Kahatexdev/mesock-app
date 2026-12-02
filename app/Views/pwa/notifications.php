@@ -5,15 +5,15 @@
 <div class="pwa-section-title">
     Notifikasi
     <?php if (! empty($items)) : ?>
-        <form action="<?= site_url('cuti/notifikasi/baca-semua') ?>" method="post" class="mb-0">
+        <form action="<?= site_url('cuti/notifikasi/baca-semua') ?>" method="post" class="mb-0" data-submit-once>
             <?= csrf_field() ?>
-            <button type="submit" class="pwa-link-button">Tandai semua</button>
+            <button type="submit" class="pwa-link-button" data-loading-label="Memproses...">Tandai semua dibaca</button>
         </form>
     <?php endif; ?>
 </div>
 
 <?php if (empty($items)) : ?>
-    <div class="pwa-empty">Belum ada notifikasi.</div>
+    <div class="pwa-empty">Belum ada notifikasi. Pembaruan status cuti akan muncul di sini.</div>
 <?php else : ?>
     <div class="pwa-list">
         <?php foreach ($items as $item) : ?>
@@ -26,16 +26,20 @@
                         <?php endif; ?>
                     </span>
                     <span class="pwa-list-meta"><?= esc($item['message']) ?></span>
-                    <span class="pwa-list-meta"><?= date('d M Y H:i', strtotime($item['created_at'])) ?></span>
-                </span>
-                <?php if (! (int) $item['is_read']) : ?>
-                    <div class="pwa-list-side">
-                        <form action="<?= site_url('cuti/notifikasi/' . $item['id'] . '/baca') ?>" method="post" class="mb-0">
-                            <?= csrf_field() ?>
-                            <button type="submit" class="pwa-link-button">Tandai dibaca</button>
-                        </form>
+                    <span class="pwa-list-meta"><?= esc(leave_date_id($item['created_at'])) ?> <?= date('H:i', strtotime($item['created_at'])) ?></span>
+
+                    <div class="pwa-notif-actions">
+                        <?php if (! empty($item['leave_request_id'])) : ?>
+                            <a href="<?= site_url('cuti/riwayat/' . (int) $item['leave_request_id']) ?>" class="pwa-link-button">Lihat detail</a>
+                        <?php endif; ?>
+                        <?php if (! (int) $item['is_read']) : ?>
+                            <form action="<?= site_url('cuti/notifikasi/' . $item['id'] . '/baca') ?>" method="post" class="mb-0" data-submit-once>
+                                <?= csrf_field() ?>
+                                <button type="submit" class="pwa-link-button" data-loading-label="Menyimpan...">Tandai dibaca</button>
+                            </form>
+                        <?php endif; ?>
                     </div>
-                <?php endif; ?>
+                </span>
             </div>
         <?php endforeach; ?>
     </div>

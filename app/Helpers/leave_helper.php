@@ -38,18 +38,48 @@ if (! function_exists('leave_date_id')) {
     }
 }
 
+if (! function_exists('leave_date_range_id')) {
+    function leave_date_range_id(string $start, string $end): string
+    {
+        $startTs = strtotime($start);
+        $endTs   = strtotime($end);
+
+        if ($startTs === false) {
+            return $start;
+        }
+
+        if ($endTs === false || $start === $end) {
+            return leave_date_id($start);
+        }
+
+        if (date('Y-m', $startTs) === date('Y-m', $endTs)) {
+            return date('d', $startTs) . '–' . date('d', $endTs) . ' ' . leave_month_short($end) . ' ' . date('Y', $endTs);
+        }
+
+        if (date('Y', $startTs) === date('Y', $endTs)) {
+            return date('d', $startTs) . ' ' . leave_month_short($start) . ' – ' . date('d', $endTs) . ' ' . leave_month_short($end) . ' ' . date('Y', $endTs);
+        }
+
+        return leave_date_id($start) . ' – ' . leave_date_id($end);
+    }
+}
+
 if (! function_exists('leave_status_badge')) {
-    function leave_status_badge(string $status): string
+    function leave_status_badge(string $status, bool $stamp = false): string
     {
         $map = [
-            'pending'   => ['bg-gradient-warning', 'Menunggu'],
-            'approved'  => ['bg-gradient-success', 'Disetujui'],
-            'rejected'  => ['bg-gradient-danger', 'Ditolak'],
-            'cancelled' => ['bg-gradient-secondary', 'Dibatalkan'],
+            'pending'   => ['bg-gradient-warning', 'cuti-stamp is-pending', 'Menunggu'],
+            'approved'  => ['bg-gradient-success', 'cuti-stamp is-approved', 'Disetujui'],
+            'rejected'  => ['bg-gradient-danger', 'cuti-stamp is-rejected', 'Ditolak'],
+            'cancelled' => ['bg-gradient-secondary', 'cuti-stamp is-cancelled', 'Dibatalkan'],
         ];
 
-        [$class, $label] = $map[$status] ?? ['bg-gradient-secondary', $status];
+        [$badgeClass, $stampClass, $label] = $map[$status] ?? ['bg-gradient-secondary', 'cuti-stamp is-cancelled', $status];
 
-        return '<span class="badge ' . $class . '">' . esc($label) . '</span>';
+        if ($stamp) {
+            return '<span class="' . $stampClass . '">' . esc($label) . '</span>';
+        }
+
+        return '<span class="badge ' . $badgeClass . '">' . esc($label) . '</span>';
     }
 }

@@ -1,84 +1,44 @@
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('styles') ?>
-<style>
-    .fc .fc-toolbar-title {
-        font-size: 1.1rem;
-        font-weight: 700;
-        color: #344767;
-    }
-
-    .fc .fc-button-primary {
-        background-color: #5e72e4;
-        border-color: #5e72e4;
-    }
-
-    .fc .fc-button-primary:hover {
-        background-color: #4c5fd7;
-        border-color: #4c5fd7;
-    }
-
-    .fc-daygrid-day {
-        cursor: pointer;
-    }
-
-    .fc-daygrid-day.fc-day-today {
-        background-color: rgba(94, 114, 228, .08);
-    }
-
-    .cal-summary {
-        padding: 0 3px 3px;
-    }
-
-    .cal-line {
-        font-size: .62rem;
-        line-height: 1.25;
-        margin-top: 2px;
-        padding-left: 4px;
-        border-left: 3px solid #8392AB;
-        color: #344767;
-    }
-
-    .cal-line.warn {
-        color: #F5365C;
-        font-weight: 700;
-    }
-</style>
+<link rel="stylesheet" href="<?= base_url('assets/css/cuti-admin.css') ?>">
 <?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
+<div class="cuti-admin">
+    <a href="<?= site_url('leaves') ?>" class="cuti-back-link">&larr; Kembali ke daftar cuti</a>
 
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap" style="gap: .5rem;">
-    <div>
-        <a href="<?= site_url('leaves') ?>" class="text-sm text-secondary">&larr; Kembali ke daftar</a>
-        <h6 class="mb-0">Kalender Cuti</h6>
+    <div class="cuti-page-head">
+        <div>
+            <h1 class="cuti-page-title">Kalender Cuti</h1>
+            <p class="cuti-page-sub">Ringkasan per tim: cuti/sakit disetujui, libur rutin, libur nasional, dan yang hadir.</p>
+        </div>
+        <form method="get" id="teamFilter" class="d-flex align-items-center gap-2">
+            <input type="hidden" name="date" id="filterDate" value="">
+            <label for="teamSelect" class="cuti-form-label mb-0">Tim</label>
+            <select name="team_id" id="teamSelect" class="form-select form-select-sm w-auto">
+                <option value="">Semua tim</option>
+                <?php foreach ($teams as $team) : ?>
+                    <option value="<?= (int) $team['id'] ?>" <?= (string) $selectedTeamId === (string) $team['id'] ? 'selected' : '' ?>><?= esc($team['name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </form>
     </div>
-    <form method="get" id="teamFilter" class="d-flex align-items-center" style="gap: .5rem;">
-        <input type="hidden" name="date" id="filterDate" value="">
-        <label class="text-sm mb-0">Tim</label>
-        <select name="team_id" id="teamSelect" class="form-control w-auto">
-            <option value="">-- Semua Tim --</option>
-            <?php foreach ($teams as $team) : ?>
-                <option value="<?= $team['id'] ?>" <?= $selectedTeamId == $team['id'] ? 'selected' : '' ?>><?= esc($team['name']) ?></option>
-            <?php endforeach; ?>
-        </select>
-    </form>
-</div>
 
-<div class="card mb-2">
-    <div class="card-body">
-        <div id="leaveCalendar"></div>
+    <div class="cuti-card">
+        <div class="cuti-card-body">
+            <div id="leaveCalendar"></div>
+        </div>
+    </div>
+
+    <p class="mb-3" style="font-size: 0.78rem; color: var(--cuti-muted);">
+        Merah menandakan melebihi batas cuti tim atau seluruh anggota off. Klik tanggal untuk melihat rincian nama.
+    </p>
+
+    <div class="cuti-card">
+        <div class="cuti-card-body" id="dayDetail"></div>
     </div>
 </div>
-<p class="text-xs text-secondary mb-3">
-    Angka per tim: cuti/sakit yang sudah disetujui, libur rutin, dan yang hadir. Merah = melebihi batas cuti tim,
-    atau tidak ada yang masuk. Klik tanggal buat lihat nama-namanya. Pilih tim di kanan atas kalau mau tampilan lebih ringkas.
-</p>
-
-<div class="card">
-    <div class="card-body" id="dayDetail"></div>
-</div>
-
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
@@ -91,6 +51,7 @@
 
         const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
         const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        const HOLIDAYS = DATA.holidays || {};
 
         const empById = {};
         DATA.employees.forEach(function(e) {
@@ -129,7 +90,6 @@
             return HARI[dt.getDay()] + ', ' + p[2] + ' ' + BULAN[p[1] - 1] + ' ' + p[0];
         }
 
-        // hitung kondisi tiap tim di 1 tanggal
         function summarize(ds) {
             const dow = new Date(ds + 'T00:00:00').getDay();
             const out = {};
@@ -160,7 +120,7 @@
                 const row = out[e.team_id];
                 if (!row) return;
 
-                if (e.off === dow) return; // jatuh di hari libur rutin: dihitung libur, bukan cuti
+                if (e.off === dow) return;
 
                 const item = {
                     id: l.id,
@@ -188,9 +148,13 @@
             });
         }
 
-        // isi sel tanggal di kalender: "IE (1 cuti, 1 libur, 1 sakit, 10 hadir)"
-        function cellHtml(rows) {
-            return rows.map(function(r) {
+        function cellHtml(ds, rows) {
+            let prefix = '';
+            if (HOLIDAYS[ds]) {
+                prefix = '<span class="cal-holiday-pill">' + esc(HOLIDAYS[ds]) + '</span>';
+            }
+
+            const lines = rows.map(function(r) {
                 const parts = [];
 
                 DATA.types.forEach(function(t) {
@@ -207,25 +171,31 @@
                 return '<div class="cal-line' + (warn ? ' warn' : '') + '" style="border-left-color:' + esc(r.team.color) + '">' +
                     esc(r.team.name) + ' (' + esc(parts.join(', ')) + ')</div>';
             }).join('');
+
+            return prefix + lines;
         }
 
-        // panel detail di bawah kalender
         function showDay(ds) {
             const rows = summarize(ds);
-            let html = '<h6 class="mb-3">' + esc(labelDate(ds)) + '</h6>';
+            let html = '<h2 class="cuti-card-title mb-2">' + esc(labelDate(ds)) + '</h2>';
+
+            if (HOLIDAYS[ds]) {
+                html += '<div class="cuti-notice is-pending mb-3"><span>Libur nasional: <strong>' + esc(HOLIDAYS[ds]) + '</strong></span></div>';
+            }
 
             if (!rows.length) {
-                html += '<p class="text-sm text-secondary mb-0">Belum ada data karyawan. Isi dulu di Konfigurasi Sistem &rarr; Karyawan.</p>';
+                html += '<p class="mb-0" style="font-size: 0.84rem; color: var(--cuti-muted);">Belum ada data karyawan. Tambahkan melalui Konfigurasi Sistem &rarr; Karyawan.</p>';
             }
 
             rows.forEach(function(r) {
-                html += '<div class="mb-3">' +
-                    '<p class="text-xs text-uppercase font-weight-bold mb-1">' + esc(r.team.name) +
-                    ' <span class="text-secondary">&middot; ' + r.total + ' anggota &middot; jadwal masuk ' + r.expected +
-                    ' &middot; hadir ' + r.hadir + '</span></p>';
+                html += '<div class="mb-3 pb-2" style="border-bottom: 1px dashed var(--cuti-line);">' +
+                    '<div class="cuti-team-bar">' +
+                    '<strong style="font-size: 0.84rem;">' + esc(r.team.name) + '</strong>' +
+                    '<span style="font-size: 0.76rem; color: var(--cuti-muted);">' + r.total + ' anggota &middot; jadwal masuk ' + r.expected + ' &middot; hadir ' + r.hadir + '</span>' +
+                    '</div>';
 
                 if (r.libur.length) {
-                    html += '<p class="text-xs mb-1"><b>Libur:</b> ' + r.libur.map(function(e) {
+                    html += '<p class="mb-1" style="font-size: 0.78rem;"><strong>Libur rutin:</strong> ' + r.libur.map(function(e) {
                         return esc(e.name);
                     }).join(', ') + '</p>';
                 }
@@ -234,7 +204,7 @@
                     const arr = r.leave[t.id] || [];
                     if (!arr.length) return;
 
-                    html += '<p class="text-xs mb-1"><span class="badge me-1" style="background-color:' + esc(t.color) + '">' + esc(t.name) + '</span>' +
+                    html += '<p class="mb-1" style="font-size: 0.78rem;"><span class="cuti-type-pill me-1"><span class="cuti-type-dot" style="background-color:' + esc(t.color) + '"></span>' + esc(t.name) + '</span> ' +
                         arr.map(function(i) {
                             return '<a href="' + LEAVE_URL + '/' + i.id + '">' + esc(i.name) + '</a>';
                         }).join(', ') +
@@ -242,7 +212,7 @@
                 });
 
                 if (r.pending.length) {
-                    html += '<p class="text-xs mb-1 text-secondary"><b>Menunggu persetujuan:</b> ' +
+                    html += '<p class="mb-0" style="font-size: 0.78rem; color: var(--cuti-muted);"><strong>Menunggu persetujuan:</strong> ' +
                         r.pending.map(function(i) {
                             const t = typeById[i.type];
                             return '<a href="' + LEAVE_URL + '/' + i.id + '">' + esc(i.name) + '</a>' + (t ? ' (' + esc(t.name) + ')' : '');
@@ -275,7 +245,7 @@
 
                 const box = document.createElement('div');
                 box.className = 'cal-summary';
-                box.innerHTML = cellHtml(summarize(ds));
+                box.innerHTML = cellHtml(ds, summarize(ds));
 
                 const eventsEl = frame.querySelector('.fc-daygrid-day-events');
                 frame.insertBefore(box, eventsEl);
@@ -292,7 +262,6 @@
         calendar.render();
         showDay(todayStr());
 
-        // ganti tim: reload, tapi tetap di bulan yang lagi dibuka
         document.getElementById('teamSelect').addEventListener('change', function() {
             const d = calendar.getDate();
             document.getElementById('filterDate').value = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-01';
