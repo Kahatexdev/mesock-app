@@ -63,7 +63,7 @@ class LeaveController extends BaseController
 
         foreach ($employees as $employee) {
             $empId            = (int) $employee['id'];
-            $quotaMap[$empId] = $calculator->summary($empId, $year);
+            $quotaMap[$empId] = $calculator->summaryForEmployee($employee);
         }
 
         return view('leaves/form', [
@@ -130,7 +130,7 @@ class LeaveController extends BaseController
             'conflicts'   => $conflicts,
             'teamSize'    => $teamSize,
             'hasWarning'  => $hasWarning,
-            'quota'       => (new LeaveCalculator())->summary((int) $leave['employee_id'], (int) substr($leave['start_date'], 0, 4)),
+            'quota'       => (new LeaveCalculator())->summary((int) $leave['employee_id'], null, (string) $leave['start_date']),
             'logs'        => (new LeaveRequestLogModel())->getForLeave($id),
             'isSuperTeam' => true,
         ]);

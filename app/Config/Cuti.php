@@ -6,7 +6,11 @@ use CodeIgniter\Config\BaseConfig;
 
 class Cuti extends BaseConfig
 {
-    public int $defaultAnnualQuota = 12;
+    public int $defaultAnnualQuota = 8;
+    public int $quotaResetMonths = 8;
+    public bool $allowCarryOver = false;
+    public array $hrisDeductingLetterTypes = ['T'];
+
     public int $attachmentRequiredAfterDays = 1;
     public int $maxAttachmentSizeMb = 5;
 

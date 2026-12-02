@@ -18,8 +18,8 @@
 
     <div class="cuti-page-head">
         <div>
-            <h1 class="cuti-page-title">Ledger Kuota Cuti <?= (int) $year ?></h1>
-            <p class="cuti-page-sub"><?= count($rows) ?> karyawan aktif ditampilkan.</p>
+            <h1 class="cuti-page-title">Ledger Kuota Cuti (Siklus 8 Bulan)</h1>
+            <p class="cuti-page-sub"><?= count($rows) ?> karyawan aktif ditampilkan. Reset otomatis tiap 8 bulan sejak tanggal masuk (tidak akumulatif).</p>
         </div>
     </div>
 
@@ -62,11 +62,13 @@
             </div>
         </div>
     <?php else : ?>
-        <?php foreach ($rows as $row) : $employee = $row['employee']; ?>
+        <?php foreach ($rows as $row) : $employee = $row['employee']; $summary = $row['summary']; ?>
             <form id="quotaForm-<?= (int) $employee['id'] ?>" action="<?= site_url('leaves/kuota') ?>" method="post" class="d-none">
                 <?= csrf_field() ?>
                 <input type="hidden" name="employee_id" value="<?= (int) $employee['id'] ?>">
                 <input type="hidden" name="year" value="<?= (int) $year ?>">
+                <input type="hidden" name="period_start" value="<?= esc($summary['period_start']) ?>">
+                <input type="hidden" name="period_end" value="<?= esc($summary['period_end']) ?>">
                 <input type="hidden" name="team_id" value="<?= (int) $teamId ?>">
             </form>
         <?php endforeach; ?>
@@ -77,10 +79,10 @@
                     <thead>
                         <tr>
                             <th>Karyawan</th>
+                            <th>Periode Aktif</th>
                             <th style="min-width: 170px;">Pemakaian</th>
                             <th>Sisa</th>
                             <th style="width: 92px;">Kuota</th>
-                            <th style="width: 92px;">Carry over</th>
                             <th style="min-width: 160px;">Catatan</th>
                             <th class="text-end" style="width: 90px;">Aksi</th>
                         </tr>
@@ -105,12 +107,20 @@
                                     </div>
                                 </td>
                                 <td>
+                                    <div style="font-size: 0.78rem; font-weight: 600;">
+                                        <?= esc(leave_date_range_id($summary['period_start'], $summary['period_end'])) ?>
+                                    </div>
+                                    <div style="font-size: 0.72rem; color: var(--cuti-muted);">
+                                        <?= ! empty($employee['hire_date']) ? 'Masuk ' . esc(leave_date_id($employee['hire_date'])) : 'Tanpa tanggal masuk' ?>
+                                    </div>
+                                </td>
+                                <td>
                                     <div class="cuti-quota-meter mb-1" aria-hidden="true">
                                         <span class="bar-used" style="width: <?= $usedPct ?>%;"></span>
                                         <span class="bar-pending" style="width: <?= $pendPct ?>%;"></span>
                                     </div>
                                     <div style="font-size: 0.74rem; color: var(--cuti-muted);">
-                                        Terpakai <?= (int) $summary['used'] ?> &middot; Tunggu <?= (int) $summary['pending'] ?> &middot; Total <?= (int) $summary['total'] ?>
+                                        HRIS <?= (int) ($summary['used_hris'] ?? 0) ?> &middot; App <?= (int) ($summary['used_app'] ?? 0) ?> &middot; Tunggu <?= (int) $summary['pending'] ?>
                                     </div>
                                 </td>
                                 <td>
@@ -120,9 +130,7 @@
                                 </td>
                                 <td>
                                     <input type="number" min="0" name="quota" form="<?= $formId ?>" class="form-control form-control-sm" aria-label="Kuota <?= esc($employee['name']) ?>" value="<?= (int) $summary['quota'] ?>">
-                                </td>
-                                <td>
-                                    <input type="number" min="0" name="carry_over" form="<?= $formId ?>" class="form-control form-control-sm" aria-label="Carry over <?= esc($employee['name']) ?>" value="<?= (int) $summary['carry_over'] ?>">
+                                    <input type="hidden" name="carry_over" form="<?= $formId ?>" value="0">
                                 </td>
                                 <td>
                                     <input type="text" name="note" form="<?= $formId ?>" class="form-control form-control-sm" placeholder="Opsional" aria-label="Catatan <?= esc($employee['name']) ?>" value="<?= esc($row['quota']['note'] ?? '') ?>">

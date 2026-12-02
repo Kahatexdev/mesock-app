@@ -15,7 +15,12 @@ $pendingPct = min(100 - $usedPct, round(((int) ($quota['pending'] ?? 0) / $total
 
 <div class="cuti-card">
     <div class="cuti-card-header">
-        <h2 class="cuti-card-title">Kuota Tahun <?= (int) $quota['year'] ?></h2>
+        <div>
+            <h2 class="cuti-card-title">Kuota Periode</h2>
+            <p class="mb-0" style="font-size: 0.74rem; color: var(--cuti-muted);">
+                <?= esc(leave_date_range_id($quota['period_start'] ?? ($quota['year'] . '-01-01'), $quota['period_end'] ?? ($quota['year'] . '-12-31'))) ?>
+            </p>
+        </div>
         <span class="cuti-stamp <?= (int) $quota['remaining'] <= 1 ? 'is-pending' : 'is-approved' ?>">
             Sisa <?= (int) $quota['remaining'] ?> hari
         </span>
@@ -31,12 +36,23 @@ $pendingPct = min(100 - $usedPct, round(((int) ($quota['pending'] ?? 0) / $total
         </div>
         <div class="cuti-ledger-row">
             <span class="label">Terpakai</span>
-            <span class="value"><?= (int) $quota['used'] ?> hari</span>
+            <span class="value">
+                <?= (int) $quota['used'] ?> hari
+                <?php if ((int) ($quota['used_hris'] ?? 0) > 0) : ?>
+                    (HRIS <?= (int) $quota['used_hris'] ?> &middot; App <?= (int) ($quota['used_app'] ?? 0) ?>)
+                <?php endif; ?>
+            </span>
         </div>
         <div class="cuti-ledger-row">
             <span class="label">Menunggu</span>
             <span class="value"><?= (int) $quota['pending'] ?> hari</span>
         </div>
+        <?php if (! empty($quota['reset_date'])) : ?>
+            <div class="cuti-ledger-row">
+                <span class="label">Reset berikutnya</span>
+                <span class="value"><?= esc(leave_date_id($quota['reset_date'])) ?></span>
+            </div>
+        <?php endif; ?>
     </div>
 </div>
 

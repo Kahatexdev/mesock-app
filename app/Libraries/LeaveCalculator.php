@@ -2,7 +2,9 @@
 
 namespace App\Libraries;
 
+use App\Models\EmployeeModel;
 use App\Models\HolidayModel;
+use App\Models\HrsAttendanceLetterModel;
 use App\Models\LeaveQuotaModel;
 use App\Models\LeaveRequestModel;
 
@@ -68,28 +70,132 @@ class LeaveCalculator
     }
 
     /**
-     * Ringkasan kuota tahunan: terpakai, terpesan, dan sisa.
+     * Tentukan periode kuota aktif berbasis siklus N bulan (default 8 bulan) dari tanggal masuk.
+     *
+     * @return array{period_year: int, period_start: string, period_end: string, reset_date: string, cycle_index: int}
      */
-    public function summary(int $employeeId, int $year): array
+    public function activePeriod(?string $hireDate, ?string $referenceDate = null, ?int $cycleMonths = null): array
     {
-        $quotaRow = (new LeaveQuotaModel())->getOrCreate($employeeId, $year);
-        $leave    = new LeaveRequestModel();
+        $cycleMonths ??= max(1, (int) config('Cuti')->quotaResetMonths);
+        $refStr      = $referenceDate !== null && $referenceDate !== '' ? substr($referenceDate, 0, 10) : date('Y-m-d');
+        $ref         = \DateTimeImmutable::createFromFormat('Y-m-d', $refStr) ?: new \DateTimeImmutable(date('Y-m-d'));
 
-        $used    = $leave->sumEffectiveDays($employeeId, $year, ['approved']);
-        $pending = $leave->sumEffectiveDays($employeeId, $year, ['pending']);
+        $hireStr = $hireDate !== null ? substr(trim($hireDate), 0, 10) : '';
+        $anchor  = $hireStr !== '' ? \DateTimeImmutable::createFromFormat('Y-m-d', $hireStr) : false;
 
-        $quota     = (int) $quotaRow['quota'];
-        $carryOver = (int) $quotaRow['carry_over'];
-        $total     = $quota + $carryOver;
+        if ($anchor === false || $anchor->format('Y-m-d') !== $hireStr) {
+            $year = (int) $ref->format('Y');
+
+            return [
+                'period_year'  => $year,
+                'period_start' => $year . '-01-01',
+                'period_end'   => $year . '-12-31',
+                'reset_date'   => ($year + 1) . '-01-01',
+                'cycle_index'  => 0,
+            ];
+        }
+
+        if ($ref < $anchor) {
+            $cycleIndex = 0;
+        } else {
+            $monthsDiff = ((int) $ref->format('Y') - (int) $anchor->format('Y')) * 12
+                + ((int) $ref->format('n') - (int) $anchor->format('n'));
+
+            $daysInRefMonth     = (int) $ref->format('t');
+            $resetDayInRefMonth = min((int) $anchor->format('j'), $daysInRefMonth);
+
+            if ((int) $ref->format('j') < $resetDayInRefMonth) {
+                $monthsDiff--;
+            }
+
+            $cycleIndex = intdiv(max(0, $monthsDiff), $cycleMonths);
+        }
+
+        $periodStart = $this->addMonthsClamped($anchor, $cycleIndex * $cycleMonths);
+        $resetDate   = $this->addMonthsClamped($anchor, ($cycleIndex + 1) * $cycleMonths);
+        $periodEnd   = $resetDate->modify('-1 day');
 
         return [
-            'year'       => $year,
-            'quota'      => $quota,
-            'carry_over' => $carryOver,
-            'total'      => $total,
-            'used'       => $used,
-            'pending'    => $pending,
-            'remaining'  => max(0, $total - $used - $pending),
+            'period_year'  => (int) $periodStart->format('Y'),
+            'period_start' => $periodStart->format('Y-m-d'),
+            'period_end'   => $periodEnd->format('Y-m-d'),
+            'reset_date'   => $resetDate->format('Y-m-d'),
+            'cycle_index'  => $cycleIndex,
         ];
+    }
+
+    /**
+     * Ringkasan kuota periode aktif (siklus 8 bulan dari hire_date, non-akumulatif):
+     * terpakai dari HRIS (attendance-letter type 'T') + aplikasi, terpesan, dan sisa.
+     */
+    public function summary(int $employeeId, ?int $year = null, ?string $referenceDate = null): array
+    {
+        $employee = (new EmployeeModel())->find($employeeId);
+
+        return $this->summaryForEmployee($employee ?? ['id' => $employeeId], $year, $referenceDate);
+    }
+
+    public function summaryForEmployee(array $employee, ?int $year = null, ?string $referenceDate = null): array
+    {
+        $employeeId = (int) ($employee['id'] ?? 0);
+        $cutiConfig = config('Cuti');
+
+        if ($referenceDate === null && $year !== null && $year !== (int) date('Y')) {
+            $referenceDate = $year . '-01-01';
+        }
+
+        $period   = $this->activePeriod($employee['hire_date'] ?? null, $referenceDate);
+        $quotaRow = (new LeaveQuotaModel())->getOrCreateForPeriod($employeeId, $period['period_start'], $period['period_end']);
+
+        $leaveModel = new LeaveRequestModel();
+        $usedApp    = $leaveModel->sumEffectiveDaysInPeriod($employeeId, $period['period_start'], $period['period_end'], ['approved']);
+        $pending    = $leaveModel->sumEffectiveDaysInPeriod($employeeId, $period['period_start'], $period['period_end'], ['pending']);
+
+        $usedHris = 0;
+        $nik      = trim((string) ($employee['nik'] ?? ''));
+
+        if ($nik !== '') {
+            $usedHris = (new HrsAttendanceLetterModel())->sumTotalDays(
+                $nik,
+                $period['period_start'],
+                $period['period_end'],
+                $cutiConfig->hrisDeductingLetterTypes
+            );
+        }
+
+        $quota     = (int) $quotaRow['quota'];
+        $carryOver = $cutiConfig->allowCarryOver ? (int) $quotaRow['carry_over'] : 0;
+        $total     = $quota + $carryOver;
+        $used      = $usedHris + $usedApp;
+
+        return [
+            'year'         => $period['period_year'],
+            'period_start' => $period['period_start'],
+            'period_end'   => $period['period_end'],
+            'reset_date'   => $period['reset_date'],
+            'quota'        => $quota,
+            'carry_over'   => $carryOver,
+            'total'        => $total,
+            'used_hris'    => $usedHris,
+            'used_app'     => $usedApp,
+            'used'         => $used,
+            'pending'      => $pending,
+            'remaining'    => max(0, $total - $used - $pending),
+        ];
+    }
+
+    private function addMonthsClamped(\DateTimeImmutable $anchor, int $monthsToAdd): \DateTimeImmutable
+    {
+        $anchorYear  = (int) $anchor->format('Y');
+        $anchorMonth = (int) $anchor->format('n');
+        $anchorDay   = (int) $anchor->format('j');
+
+        $totalMonths = ($anchorYear * 12 + ($anchorMonth - 1)) + $monthsToAdd;
+        $targetYear  = intdiv($totalMonths, 12);
+        $targetMonth = ($totalMonths % 12) + 1;
+        $daysInMonth = (int) (new \DateTimeImmutable(sprintf('%04d-%02d-01', $targetYear, $targetMonth)))->format('t');
+        $targetDay   = min($anchorDay, $daysInMonth);
+
+        return new \DateTimeImmutable(sprintf('%04d-%02d-%02d', $targetYear, $targetMonth, $targetDay));
     }
 }

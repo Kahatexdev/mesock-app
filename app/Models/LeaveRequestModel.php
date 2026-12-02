@@ -206,6 +206,11 @@ class LeaveRequestModel extends Model
 
     public function sumEffectiveDays(int $employeeId, int $year, array $statuses = ['approved']): int
     {
+        return $this->sumEffectiveDaysInPeriod($employeeId, $year . '-01-01', $year . '-12-31', $statuses);
+    }
+
+    public function sumEffectiveDaysInPeriod(int $employeeId, string $periodStart, string $periodEnd, array $statuses = ['approved']): int
+    {
         if ($statuses === []) {
             return 0;
         }
@@ -213,8 +218,8 @@ class LeaveRequestModel extends Model
         $row = $this->select('COALESCE(SUM(effective_days), 0) AS total', false)
             ->where('employee_id', $employeeId)
             ->whereIn('status', $statuses)
-            ->where('start_date >=', $year . '-01-01')
-            ->where('start_date <=', $year . '-12-31')
+            ->where('start_date >=', $periodStart)
+            ->where('start_date <=', $periodEnd)
             ->first();
 
         return (int) ($row['total'] ?? 0);

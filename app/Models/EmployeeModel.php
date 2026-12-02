@@ -11,6 +11,9 @@ class EmployeeModel extends Model
     protected $useAutoIncrement = true;
     protected $returnType       = 'array';
 
+    private ?array $teamLookupCache = null;
+    private array $loggedUnknownTeams = [];
+
     protected $allowedFields = [
         'name',
         'team_id',
@@ -20,6 +23,7 @@ class EmployeeModel extends Model
         'hrs_employee_id',
         'card_code',
         'birth_date',
+        'hire_date',
         'shift',
         'hrs_synced_at',
     ];
@@ -35,6 +39,7 @@ class EmployeeModel extends Model
         'team_id'    => 'permit_empty|is_natural_no_zero',
         'nik'        => 'permit_empty|max_length[20]|is_unique[employees.nik,id,{id}]',
         'birth_date' => 'permit_empty|valid_date[Y-m-d]',
+        'hire_date'  => 'permit_empty|valid_date[Y-m-d]',
     ];
 
     public function getActiveWithTeam(): array
@@ -87,20 +92,33 @@ class EmployeeModel extends Model
             'is_active' => 1,
         ];
 
-        if (! empty($payload['hrs_employee_id'])) {
-            $data['hrs_employee_id'] = $payload['hrs_employee_id'];
+        $hrsEmployeeId = trim((string) ($payload['id_karyawan'] ?? $payload['hrs_employee_id'] ?? ''));
+        if ($hrsEmployeeId !== '') {
+            $data['hrs_employee_id'] = $hrsEmployeeId;
         }
 
-        if (! empty($payload['card_code'])) {
-            $data['card_code'] = $payload['card_code'];
+        $cardCode = trim((string) ($payload['kode_kartu'] ?? $payload['card_code'] ?? ''));
+        if ($cardCode !== '') {
+            $data['card_code'] = $cardCode;
         }
 
-        if (! empty($payload['birth_date'])) {
-            $data['birth_date'] = $payload['birth_date'];
+        $birthDate = $this->parseValidYmd($payload['tgl_lahir'] ?? $payload['birth_date'] ?? null);
+        if ($birthDate !== null) {
+            $data['birth_date'] = $birthDate;
+        } elseif (trim((string) ($payload['tgl_lahir'] ?? $payload['birth_date'] ?? '')) !== '') {
+            log_message('warning', 'Tanggal lahir HRS tidak valid dilewati untuk NIK {nik}', ['nik' => $nik]);
         }
 
-        if (! empty($payload['shift'])) {
-            $data['shift'] = $payload['shift'];
+        $hireDate = $this->parseValidYmd($payload['tanggal_masuk'] ?? $payload['hire_date'] ?? null);
+        if ($hireDate !== null) {
+            $data['hire_date'] = $hireDate;
+        } elseif (trim((string) ($payload['tanggal_masuk'] ?? $payload['hire_date'] ?? '')) !== '') {
+            log_message('warning', 'Tanggal masuk HRS tidak valid dilewati untuk NIK {nik}', ['nik' => $nik]);
+        }
+
+        $shift = trim((string) ($payload['shift'] ?? ''));
+        if ($shift !== '') {
+            $data['shift'] = $shift;
         }
 
         if (array_key_exists('status_aktif', $payload)) {
@@ -151,34 +169,51 @@ class EmployeeModel extends Model
             return null;
         }
 
-        $teamModel = new TeamModel();
-        $team      = $teamModel->groupStart()
-            ->where('name', $bagian)
-            ->orWhere('code', $bagian)
-            ->groupEnd()
-            ->first();
+        if ($this->teamLookupCache === null) {
+            $this->teamLookupCache = [];
+            foreach ((new TeamModel())->select('id, name, code')->findAll() as $team) {
+                $id = (int) $team['id'];
+                if (! empty($team['name'])) {
+                    $this->teamLookupCache['name:' . mb_strtolower(trim((string) $team['name']))] = $id;
+                }
+                if (! empty($team['code'])) {
+                    $this->teamLookupCache['code:' . mb_strtolower(trim((string) $team['code']))] = $id;
+                }
+            }
+        }
 
-        if ($team) {
-            return (int) $team['id'];
+        $lower = mb_strtolower($bagian);
+        if (isset($this->teamLookupCache['name:' . $lower])) {
+            return $this->teamLookupCache['name:' . $lower];
+        }
+        if (isset($this->teamLookupCache['code:' . $lower])) {
+            return $this->teamLookupCache['code:' . $lower];
         }
 
         $map  = config('Hrs')->teamMap ?? [];
         $code = $map[$bagian] ?? null;
 
         if ($code === null) {
-            log_message('warning', 'Tim HRS tidak dikenali: {bagian}', ['bagian' => $bagian]);
+            if (! isset($this->loggedUnknownTeams[$bagian])) {
+                $this->loggedUnknownTeams[$bagian] = true;
+                log_message('warning', 'Tim HRS tidak dikenali: {bagian}', ['bagian' => $bagian]);
+            }
 
             return null;
         }
 
-        $team = $teamModel->where('code', $code)->first();
-
-        return $team ? (int) $team['id'] : null;
+        return $this->teamLookupCache['code:' . mb_strtolower(trim((string) $code))] ?? null;
     }
 
-    private function mapWeeklyOffDay(string $libur): ?int
+    public function mapWeeklyOffDay(string $libur): ?int
     {
-        $key = mb_strtolower(trim($libur));
+        $trimmed = trim($libur);
+
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $key = mb_strtolower($trimmed);
 
         $map = [
             'minggu' => 0,
@@ -191,6 +226,25 @@ class EmployeeModel extends Model
             'sabtu'  => 6,
         ];
 
-        return $map[$key] ?? null;
+        if (! array_key_exists($key, $map)) {
+            log_message('warning', 'Hari libur HRS tidak dikenali: {libur}', ['libur' => $trimmed]);
+
+            return null;
+        }
+
+        return $map[$key];
+    }
+
+    private function parseValidYmd(mixed $raw): ?string
+    {
+        $ymd = substr(trim((string) ($raw ?? '')), 0, 10);
+
+        if ($ymd === '') {
+            return null;
+        }
+
+        $parsed = \DateTimeImmutable::createFromFormat('Y-m-d', $ymd);
+
+        return ($parsed !== false && $parsed->format('Y-m-d') === $ymd) ? $ymd : null;
     }
 }

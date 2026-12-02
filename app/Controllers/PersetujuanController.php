@@ -42,7 +42,7 @@ class PersetujuanController extends BaseController
         return view('approvals/detail', [
             'title'      => 'Detail Persetujuan Cuti',
             'leave'      => $leave,
-            'quota'      => (new LeaveCalculator())->summary((int) $leave['employee_id'], (int) substr($leave['start_date'], 0, 4)),
+            'quota'      => (new LeaveCalculator())->summary((int) $leave['employee_id'], null, (string) $leave['start_date']),
             'logs'       => (new LeaveRequestLogModel())->getForLeave($id),
             'conflicts'  => $conflicts,
             'teamSize'   => $teamSize,

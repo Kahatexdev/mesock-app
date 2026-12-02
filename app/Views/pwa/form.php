@@ -12,7 +12,7 @@ $afterDays      = (int) $cutiConfig->attachmentRequiredAfterDays;
 <div class="pwa-card">
     <h2>Ajukan cuti</h2>
     <div class="pwa-form-quota">
-        <span>Sisa cuti <?= (int) $quota['year'] ?></span>
+        <span>Sisa cuti (<?= esc(leave_date_range_id($quota['period_start'] ?? ($quota['year'] . '-01-01'), $quota['period_end'] ?? ($quota['year'] . '-12-31'))) ?>)</span>
         <strong><?= (int) $quota['remaining'] ?> hari</strong>
     </div>
 
@@ -115,6 +115,7 @@ document.addEventListener('DOMContentLoaded', function () {
         weeklyOffDay: <?= json_encode($weeklyOffDay) ?>,
         remaining: <?= (int) $quota['remaining'] ?>,
         total: <?= (int) $quota['total'] ?>,
+        periodEnd: <?= json_encode($quota['period_end'] ?? null) ?>,
         holidays: <?= json_encode($holidays ?? []) ?>,
         attachmentRequiredAfterDays: <?= $afterDays ?>,
         onUpdate: function (state) {

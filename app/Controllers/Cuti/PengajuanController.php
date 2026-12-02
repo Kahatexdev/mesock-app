@@ -32,7 +32,7 @@ class PengajuanController extends BaseController
             'title'    => 'Ajukan Cuti',
             'employee' => $employee,
             'types'    => (new LeaveTypeModel())->where('is_active', 1)->findAll(),
-            'quota'    => (new LeaveCalculator())->summary((int) $employee['id'], $year),
+            'quota'    => (new LeaveCalculator())->summaryForEmployee($employee),
             'holidays' => $holidays,
         ]);
     }

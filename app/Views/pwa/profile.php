@@ -30,6 +30,16 @@ $offDay = $employee['weekly_off_day'] !== null ? ($days[(int) $employee['weekly_
         <span class="label">Hari libur</span>
         <span class="value"><?= esc($offDay) ?></span>
     </div>
+    <div class="pwa-detail-row">
+        <span class="label">Tanggal masuk</span>
+        <span class="value"><?= ! empty($employee['hire_date']) ? esc(leave_date_id($employee['hire_date'])) : '-' ?></span>
+    </div>
+    <?php if (! empty($quota['reset_date'])) : ?>
+        <div class="pwa-detail-row">
+            <span class="label">Reset kuota</span>
+            <span class="value"><?= esc(leave_date_id($quota['reset_date'])) ?></span>
+        </div>
+    <?php endif; ?>
 </div>
 
 <div class="pwa-card">
