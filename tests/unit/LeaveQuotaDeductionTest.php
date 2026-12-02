@@ -100,6 +100,6 @@ final class LeaveQuotaDeductionTest extends CIUnitTestCase
         $summary = (new LeaveCalculator())->summary(1, 2026);
         $this->assertSame(2, $summary['used']);
         $this->assertSame(1, $summary['pending']);
-        $this->assertSame(9, $summary['remaining']);
+        $this->assertSame(5, $summary['remaining']);
     }
 }

@@ -35,6 +35,12 @@ class LeaveQuotaModel extends Model
 
     public function getForPeriod(int $employeeId, string $periodStart): ?array
     {
+        if (! $this->db->fieldExists('period_start', $this->table)) {
+            return $this->where('employee_id', $employeeId)
+                ->where('year', (int) substr($periodStart, 0, 4))
+                ->first();
+        }
+
         return $this->where('employee_id', $employeeId)
             ->where('period_start', $periodStart)
             ->first();
@@ -55,15 +61,21 @@ class LeaveQuotaModel extends Model
 
         $defaultQuota = (int) config('Cuti')->defaultAnnualQuota;
         $periodYear   = (int) substr($periodStart, 0, 4);
+        $hasPeriod    = $this->db->fieldExists('period_start', $this->table);
 
-        $id = $this->insert([
-            'employee_id'  => $employeeId,
-            'year'         => $periodYear,
-            'period_start' => $periodStart,
-            'period_end'   => $periodEnd,
-            'quota'        => $defaultQuota,
-            'carry_over'   => 0,
-        ]);
+        $insertData = [
+            'employee_id' => $employeeId,
+            'year'        => $periodYear,
+            'quota'       => $defaultQuota,
+            'carry_over'  => 0,
+        ];
+
+        if ($hasPeriod) {
+            $insertData['period_start'] = $periodStart;
+            $insertData['period_end']   = $periodEnd;
+        }
+
+        $id = $this->insert($insertData);
 
         if (! $id) {
             // Mungkin kalah race dengan request lain yang baru membuat baris yang sama.

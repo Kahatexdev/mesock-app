@@ -31,6 +31,7 @@ final class EmployeeDatatableTest extends CIUnitTestCase
             'name'           => ['type' => 'VARCHAR', 'constraint' => 150],
             'nik'            => ['type' => 'VARCHAR', 'constraint' => 20, 'null' => true],
             'birth_date'     => ['type' => 'DATE', 'null' => true],
+            'hire_date'      => ['type' => 'DATE', 'null' => true],
             'card_code'      => ['type' => 'VARCHAR', 'constraint' => 50, 'null' => true],
             'shift'          => ['type' => 'VARCHAR', 'constraint' => 30, 'null' => true],
             'team_id'        => ['type' => 'INTEGER', 'null' => true],

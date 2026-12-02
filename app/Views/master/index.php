@@ -4,6 +4,9 @@
 <?php if (session()->getFlashdata('success')) : ?>
     <div class="alert alert-success text-white"><?= esc(session()->getFlashdata('success')) ?></div>
 <?php endif; ?>
+<?php if (session()->getFlashdata('error')) : ?>
+    <div class="alert alert-danger text-white"><?= esc(session()->getFlashdata('error')) ?></div>
+<?php endif; ?>
 
 <ul class="nav nav-pills nav-fill mb-4 bg-white border-radius-lg p-2 shadow-sm">
     <?php foreach ($menuConfig as $slug => $cfg) : ?>
@@ -19,6 +22,14 @@
     <div class="card-header d-flex justify-content-between align-items-center">
         <h6 class="mb-0"><?= esc($label) ?></h6>
         <div>
+            <?php if ($type === 'holidays') : ?>
+                <form action="<?= site_url('master/holidays/sync') ?>" method="post" class="d-inline me-1">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="btn btn-sm btn-outline-info mb-0" onclick="return confirm('Sinkronkan hari libur dari API CapacityApps sekarang?')">
+                        <i class="ni ni-cloud-download-95 me-1"></i> Sync dari API
+                    </button>
+                </form>
+            <?php endif; ?>
             <?php if ($type === 'employees') : ?>
                 <a href="<?= site_url('master/employees/bulk') ?>" class="btn btn-sm btn-outline-primary mb-0 me-1">Tambah Banyak</a>
             <?php endif; ?>
@@ -133,6 +144,7 @@ document.addEventListener('DOMContentLoaded', function () {
             textCol('name'),
             textCol('nik'),
             textCol('birth_date'),
+            textCol('hire_date'),
             textCol('card_code'),
             textCol('shift'),
             textCol('team_name'),

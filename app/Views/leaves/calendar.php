@@ -11,7 +11,7 @@
     <div class="cuti-page-head">
         <div>
             <h1 class="cuti-page-title">Kalender Cuti</h1>
-            <p class="cuti-page-sub">Ringkasan per tim: cuti/sakit disetujui, libur rutin, libur nasional, dan yang hadir.</p>
+            <p class="cuti-page-sub">Ringkasan per tim: cuti/izin/sakit (aplikasi &amp; HRIS), libur rutin, libur nasional, dan yang hadir.</p>
         </div>
         <form method="get" id="teamFilter" class="d-flex align-items-center gap-2">
             <input type="hidden" name="date" id="filterDate" value="">
@@ -42,7 +42,7 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/fullcalendar/6.1.19/index.global.min.js"></script>
+<script src="<?= base_url('assets/calendar/fullcalendar/index.global.min.js') ?>"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         const DATA = <?= json_encode($payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
@@ -52,6 +52,7 @@
         const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
         const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
         const HOLIDAYS = DATA.holidays || {};
+        let selectedDate = INITIAL_DATE || todayStr();
 
         const empById = {};
         DATA.employees.forEach(function(e) {
@@ -92,11 +93,14 @@
 
         function summarize(ds) {
             const dow = new Date(ds + 'T00:00:00').getDay();
+            const isHoliday = Boolean(HOLIDAYS[ds]);
+            const countedApproved = {};
             const out = {};
 
             DATA.teams.forEach(function(t) {
                 out[t.id] = {
                     team: t,
+                    isHoliday: isHoliday,
                     total: 0,
                     libur: [],
                     leave: {},
@@ -120,15 +124,19 @@
                 const row = out[e.team_id];
                 if (!row) return;
 
-                if (e.off === dow) return;
+                if (isHoliday || e.off === dow) return;
 
                 const item = {
                     id: l.id,
                     name: e.name,
-                    type: l.type
+                    type: l.type,
+                    source: l.source || 'app',
+                    letter_type: l.letter_type || ''
                 };
 
                 if (l.status === 'approved') {
+                    if (countedApproved[e.id]) return;
+                    countedApproved[e.id] = true;
                     (row.leave[l.type] = row.leave[l.type] || []).push(item);
                 } else {
                     row.pending.push(item);
@@ -140,8 +148,8 @@
                 r.leaveCount = Object.keys(r.leave).reduce(function(sum, k) {
                     return sum + r.leave[k].length;
                 }, 0);
-                r.expected = r.total - r.libur.length;
-                r.hadir = r.expected - r.leaveCount;
+                r.expected = isHoliday ? 0 : Math.max(0, r.total - r.libur.length);
+                r.hadir = isHoliday ? 0 : Math.max(0, r.expected - r.leaveCount);
                 return r;
             }).filter(function(r) {
                 return r.total > 0;
@@ -166,7 +174,7 @@
                 parts.push(r.hadir + ' hadir');
 
                 const max = r.team.max;
-                const warn = (max !== null && r.leaveCount > max) || (r.expected > 0 && r.hadir <= 0);
+                const warn = !r.isHoliday && ((max !== null && r.leaveCount > max) || (r.expected > 0 && r.hadir <= 0));
 
                 return '<div class="cal-line' + (warn ? ' warn' : '') + '" style="border-left-color:' + esc(r.team.color) + '">' +
                     esc(r.team.name) + ' (' + esc(parts.join(', ')) + ')</div>';
@@ -175,7 +183,26 @@
             return prefix + lines;
         }
 
+        function formatLeavePerson(item) {
+            if (item.source === 'hris' || !item.id) {
+                const tag = item.letter_type ? ' (HRIS: ' + esc(item.letter_type) + ')' : ' (HRIS)';
+                return esc(item.name) + '<span style="color: var(--cuti-muted);">' + tag + '</span>';
+            }
+            return '<a href="' + LEAVE_URL + '/' + item.id + '">' + esc(item.name) + '</a>';
+        }
+
+        function highlightSelected(ds) {
+            document.querySelectorAll('#leaveCalendar .fc-daygrid-day.cal-selected').forEach(function(el) {
+                el.classList.remove('cal-selected');
+            });
+            const target = document.querySelector('#leaveCalendar .fc-daygrid-day[data-date="' + ds + '"]');
+            if (target) target.classList.add('cal-selected');
+        }
+
         function showDay(ds) {
+            selectedDate = ds;
+            highlightSelected(ds);
+
             const rows = summarize(ds);
             let html = '<h2 class="cuti-card-title mb-2">' + esc(labelDate(ds)) + '</h2>';
 
@@ -184,7 +211,7 @@
             }
 
             if (!rows.length) {
-                html += '<p class="mb-0" style="font-size: 0.84rem; color: var(--cuti-muted);">Belum ada data karyawan. Tambahkan melalui Konfigurasi Sistem &rarr; Karyawan.</p>';
+                html += '<p class="mb-0" style="font-size: 0.84rem; color: var(--cuti-muted);">Belum ada data karyawan bertim untuk filter ini. Tambahkan atau atur tim melalui Konfigurasi Sistem &rarr; Karyawan.</p>';
             }
 
             rows.forEach(function(r) {
@@ -205,9 +232,7 @@
                     if (!arr.length) return;
 
                     html += '<p class="mb-1" style="font-size: 0.78rem;"><span class="cuti-type-pill me-1"><span class="cuti-type-dot" style="background-color:' + esc(t.color) + '"></span>' + esc(t.name) + '</span> ' +
-                        arr.map(function(i) {
-                            return '<a href="' + LEAVE_URL + '/' + i.id + '">' + esc(i.name) + '</a>';
-                        }).join(', ') +
+                        arr.map(formatLeavePerson).join(', ') +
                         '</p>';
                 });
 
@@ -240,6 +265,10 @@
                 const ds = arg.el.getAttribute('data-date');
                 if (!ds) return;
 
+                if (ds === selectedDate) {
+                    arg.el.classList.add('cal-selected');
+                }
+
                 const frame = arg.el.querySelector('.fc-daygrid-day-frame');
                 if (!frame) return;
 
@@ -260,11 +289,12 @@
         });
 
         calendar.render();
-        showDay(todayStr());
+        showDay(selectedDate);
 
         document.getElementById('teamSelect').addEventListener('change', function() {
             const d = calendar.getDate();
-            document.getElementById('filterDate').value = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-01';
+            const ym = d.getFullYear() + '-' + pad(d.getMonth() + 1);
+            document.getElementById('filterDate').value = selectedDate.startsWith(ym) ? selectedDate : (ym + '-01');
             document.getElementById('teamFilter').submit();
         });
     });

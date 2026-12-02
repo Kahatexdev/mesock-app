@@ -130,7 +130,9 @@ class LeaveCalculator
      */
     public function summary(int $employeeId, ?int $year = null, ?string $referenceDate = null): array
     {
-        $employee = (new EmployeeModel())->find($employeeId);
+        $employee = db_connect()->tableExists('employees')
+            ? (new EmployeeModel())->find($employeeId)
+            : null;
 
         return $this->summaryForEmployee($employee ?? ['id' => $employeeId], $year, $referenceDate);
     }
@@ -154,7 +156,7 @@ class LeaveCalculator
         $usedHris = 0;
         $nik      = trim((string) ($employee['nik'] ?? ''));
 
-        if ($nik !== '') {
+        if ($nik !== '' && db_connect()->tableExists('hrs_attendance_letters')) {
             $usedHris = (new HrsAttendanceLetterModel())->sumTotalDays(
                 $nik,
                 $period['period_start'],

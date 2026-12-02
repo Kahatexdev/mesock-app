@@ -10,6 +10,7 @@ use App\Models\ProjectStatusModel;
 use App\Models\TeamModel;
 use App\Models\LeaveTypeModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
+use App\Libraries\HolidaySyncService;
 use App\Models\EmployeeModel;
 use App\Models\HolidayModel;
 
@@ -167,7 +168,12 @@ class MasterDataController extends BaseController
         $model      = new $modelClass();
 
         $fieldNames = array_column($config['fields'], 'name');
-        $orderCol   = in_array('sort_order', $fieldNames, true) ? 'sort_order' : 'name';
+        $orderCol   = match (true) {
+            $type === 'holidays'                   => 'holiday_date',
+            in_array('sort_order', $fieldNames, true) => 'sort_order',
+            default                                => 'name',
+        };
+        $orderDir = $type === 'holidays' ? 'DESC' : 'ASC';
 
         return view('master/index', [
             'title'      => 'Konfigurasi Sistem - ' . $config['label'],
@@ -175,7 +181,7 @@ class MasterDataController extends BaseController
             'menuConfig' => $allConfig,
             'label'      => $config['label'],
             'fields'     => $config['fields'],
-            'rows'       => $type === 'employees' ? [] : $model->orderBy($orderCol, 'ASC')->findAll(),
+            'rows'       => $type === 'employees' ? [] : $model->orderBy($orderCol, $orderDir)->findAll(),
         ]);
     }
 
@@ -268,5 +274,29 @@ class MasterDataController extends BaseController
         }
 
         return redirect()->to('/master/' . $type);
+    }
+
+    /**
+     * Sinkronisasi daftar hari libur dari API CapacityApps (`getHariLibur`).
+     */
+    public function syncHolidays()
+    {
+        try {
+            $summary = (new HolidaySyncService())->sync();
+            session()->setFlashdata(
+                'success',
+                sprintf(
+                    'Sinkronisasi hari libur selesai: %d tanggal (%d baru, %d diperbarui, %d tidak berubah).',
+                    $summary['total'],
+                    $summary['inserted'],
+                    $summary['updated'],
+                    $summary['unchanged']
+                )
+            );
+        } catch (\Throwable $e) {
+            session()->setFlashdata('error', 'Gagal sinkronisasi hari libur dari API: ' . $e->getMessage());
+        }
+
+        return redirect()->to('/master/holidays');
     }
 }

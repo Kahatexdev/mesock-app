@@ -91,6 +91,7 @@ $routes->group('', ['filter' => 'session'], static function ($routes) {
         $routes->get('employees/data', 'EmployeeController::data');
         $routes->get('employees/bulk', 'EmployeeController::bulk');
         $routes->post('employees/bulk', 'EmployeeController::bulkStore');
+        $routes->post('holidays/sync', 'MasterDataController::syncHolidays', ['filter' => 'csrf']);
         $routes->get('(:segment)', 'MasterDataController::index/$1');
         $routes->get('(:segment)/create', 'MasterDataController::create/$1');
         $routes->post('(:segment)/store', 'MasterDataController::store/$1');

@@ -27,6 +27,11 @@ class Hrs extends BaseConfig
     public string $attendanceLetterEndpoint = '/api/attendance-letter';
 
     /**
+     * URL penuh API hari libur nasional dari CapacityApps.
+     */
+    public string $holidaysUrl = 'http://172.23.44.14/CapacityApps/public/api/getHariLibur';
+
+    /**
      * Peta nama bagian HRS ke kode tim lokal.
      * Contoh: ['BP MULTIMEDIA' => 'PRODUCT'].
      */
@@ -43,5 +48,6 @@ class Hrs extends BaseConfig
         $this->employeesEndpoint        = (string) env('HRS_EMPLOYEES_ENDPOINT', $this->employeesEndpoint);
         $this->employeeDetailEndpoint   = (string) env('HRS_EMPLOYEE_DETAIL_ENDPOINT', $this->employeeDetailEndpoint);
         $this->attendanceLetterEndpoint = (string) env('HRS_ATTENDANCE_LETTER_ENDPOINT', $this->attendanceLetterEndpoint);
+        $this->holidaysUrl              = (string) env('CAPACITY_HOLIDAYS_URL', $this->holidaysUrl);
     }
 }

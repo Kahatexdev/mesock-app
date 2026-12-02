@@ -85,18 +85,19 @@ class EmployeeModel extends Model
             0 => 'employees.name',
             1 => 'employees.nik',
             2 => 'employees.birth_date',
-            3 => 'employees.card_code',
-            4 => 'employees.shift',
-            5 => 'teams.name',
-            6 => 'employees.is_active',
-            7 => 'employees.weekly_off_day',
+            3 => 'employees.hire_date',
+            4 => 'employees.card_code',
+            5 => 'employees.shift',
+            6 => 'teams.name',
+            7 => 'employees.is_active',
+            8 => 'employees.weekly_off_day',
         ];
 
         $orderBy      = $sortable[$orderCol] ?? 'employees.name';
         $recordsTotal = $this->db->table('employees')->countAllResults();
 
         $builder = $this->db->table('employees')
-            ->select('employees.id, employees.name, employees.nik, employees.birth_date, employees.card_code, employees.shift, employees.is_active, employees.weekly_off_day, teams.name AS team_name')
+            ->select('employees.id, employees.name, employees.nik, employees.birth_date, employees.hire_date, employees.card_code, employees.shift, employees.is_active, employees.weekly_off_day, teams.name AS team_name')
             ->join('teams', 'teams.id = employees.team_id', 'left');
 
         if ($search !== '') {
@@ -104,6 +105,7 @@ class EmployeeModel extends Model
                 ->like('employees.name', $search)
                 ->orLike('employees.nik', $search)
                 ->orLike('employees.birth_date', $search)
+                ->orLike('employees.hire_date', $search)
                 ->orLike('employees.card_code', $search)
                 ->orLike('employees.shift', $search)
                 ->orLike('teams.name', $search)
@@ -125,6 +127,7 @@ class EmployeeModel extends Model
             'name'           => $row['name'] ?? '-',
             'nik'            => $row['nik'] ?: '-',
             'birth_date'     => $row['birth_date'] ?: '-',
+            'hire_date'      => $row['hire_date'] ?: '-',
             'card_code'      => $row['card_code'] ?: '-',
             'shift'          => $row['shift'] ?: '-',
             'team_name'      => $row['team_name'] ?: '-',

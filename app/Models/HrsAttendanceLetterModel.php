@@ -151,4 +151,41 @@ class HrsAttendanceLetterModel extends Model
 
         return (int) ($row['total'] ?? 0);
     }
+
+    /**
+     * Ambil surat ketidakhadiran HRIS dalam rentang tanggal untuk daftar NIK tertentu.
+     */
+    public function getInRangeForNiks(
+        array $niks,
+        string $start,
+        string $end,
+        array $letterTypes = ['T', 'SI', 'S2', 'MI', 'PI', 'M', 'H2', 'H3']
+    ): array {
+        $cleanNiks = array_values(array_unique(array_filter(array_map(
+            static fn ($nik): string => trim((string) $nik),
+            $niks
+        ), static fn (string $nik): bool => $nik !== '')));
+
+        if ($cleanNiks === [] || $letterTypes === []) {
+            return [];
+        }
+
+        $rows = [];
+
+        foreach (array_chunk($cleanNiks, 500) as $chunk) {
+            $batch = $this->whereIn('nik', $chunk)
+                ->whereIn('letter_type', $letterTypes)
+                ->where('total_days >', 0)
+                ->where('date_from <=', $end)
+                ->where('date_to >=', $start)
+                ->orderBy('date_from', 'ASC')
+                ->findAll();
+
+            foreach ($batch as $row) {
+                $rows[] = $row;
+            }
+        }
+
+        return $rows;
+    }
 }

@@ -2,10 +2,12 @@
 
 namespace App\Controllers;
 
+use App\Libraries\LeaveCalendarBuilder;
 use App\Libraries\LeaveCalculator;
 use App\Libraries\LeaveWorkflow;
 use App\Models\EmployeeModel;
 use App\Models\HolidayModel;
+use App\Models\HrsAttendanceLetterModel;
 use App\Models\LeaveRequestLogModel;
 use App\Models\LeaveRequestModel;
 use App\Models\LeaveTypeModel;
@@ -199,94 +201,65 @@ class LeaveController extends BaseController
     public function calendar()
     {
         $request = service('request');
-        $teamId  = $request->getGet('team_id') ?: null;
+        $teamId  = $request->getGet('team_id') ? (int) $request->getGet('team_id') : null;
         $date    = (string) $request->getGet('date');
 
         $initialDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? $date : null;
+        $anchorTs    = $initialDate ? (strtotime($initialDate) ?: time()) : time();
+        $rangeStart  = date('Y-m-d', strtotime('-12 months', min(time(), $anchorTs)));
+        $rangeEnd    = date('Y-m-d', strtotime('+12 months', max(time(), $anchorTs)));
 
         $teams = (new TeamModel())->where('is_active', 1)->orderBy('name', 'ASC')->findAll();
 
-        $employeeQuery = (new EmployeeModel())->where('is_active', 1);
+        $employeeQuery = (new EmployeeModel())
+            ->where('is_active', 1)
+            ->where('team_id IS NOT NULL', null, false);
 
         if ($teamId) {
-            $employeeQuery->where('team_id', (int) $teamId);
+            $employeeQuery->where('team_id', $teamId);
         }
 
         $employees = $employeeQuery->orderBy('name', 'ASC')->findAll();
 
-        $teamRows = [];
-
-        foreach ($teams as $t) {
-            if ($teamId && (int) $t['id'] !== (int) $teamId) {
-                continue;
-            }
-
-            $teamRows[] = [
-                'id'    => (int) $t['id'],
-                'name'  => $t['name'],
-                'color' => $t['color'] ?: '#8392AB',
-                'max'   => $t['max_leave_per_day'] !== null ? (int) $t['max_leave_per_day'] : null,
-            ];
-        }
-
-        $empRows   = [];
-        $hasNoTeam = false;
-
-        foreach ($employees as $e) {
-            $tid = $e['team_id'] !== null ? (int) $e['team_id'] : 0;
-
-            if ($tid === 0) {
-                $hasNoTeam = true;
-            }
-
-            $empRows[] = [
-                'id'      => (int) $e['id'],
-                'name'    => $e['name'],
-                'team_id' => $tid,
-                'off'     => $e['weekly_off_day'] !== null ? (int) $e['weekly_off_day'] : null,
-            ];
-        }
-
-        if ($hasNoTeam) {
-            $teamRows[] = ['id' => 0, 'name' => 'Tanpa Tim', 'color' => '#8392AB', 'max' => null];
-        }
+        $niks = array_values(array_unique(array_filter(array_map(
+            static fn (array $e): string => trim((string) ($e['nik'] ?? '')),
+            $employees
+        ), static fn (string $nik): bool => $nik !== '')));
 
         $leaveRows = (new LeaveRequestModel())->getInRange(
-            date('Y-m-d', strtotime('-12 months')),
-            date('Y-m-d', strtotime('+12 months')),
+            $rangeStart,
+            $rangeEnd,
             ['approved', 'pending'],
-            $teamId ? (int) $teamId : null
+            $teamId
         );
 
-        $leaves = array_map(static fn($r) => [
-            'id'     => (int) $r['id'],
-            'emp'    => (int) $r['employee_id'],
-            'type'   => (int) $r['leave_type_id'],
-            'start'  => $r['start_date'],
-            'end'    => $r['end_date'],
-            'status' => $r['status'],
-        ], $leaveRows);
+        $hrisLetters = (new HrsAttendanceLetterModel())->getInRangeForNiks(
+            $niks,
+            $rangeStart,
+            $rangeEnd,
+            LeaveCalendarBuilder::HRIS_LETTER_TYPES
+        );
 
-        $types = array_map(static fn($t) => [
-            'id'    => (int) $t['id'],
-            'name'  => $t['name'],
-            'color' => $t['color'],
-        ], (new LeaveTypeModel())->orderBy('id', 'ASC')->findAll());
-
+        $leaveTypes  = (new LeaveTypeModel())->orderBy('id', 'ASC')->findAll();
         $holidayRows = (new HolidayModel())
             ->where('is_active', 1)
-            ->where('holiday_date >=', date('Y-m-d', strtotime('-12 months')))
-            ->where('holiday_date <=', date('Y-m-d', strtotime('+12 months')))
+            ->where('holiday_date >=', $rangeStart)
+            ->where('holiday_date <=', $rangeEnd)
             ->findAll();
 
-        $holidays = [];
-        foreach ($holidayRows as $h) {
-            $holidays[$h['holiday_date']] = $h['name'];
-        }
+        $payload = (new LeaveCalendarBuilder())->build(
+            $teams,
+            $employees,
+            $leaveRows,
+            $hrisLetters,
+            $leaveTypes,
+            $holidayRows,
+            $teamId
+        );
 
         return view('leaves/calendar', [
             'title'          => 'Kalender Cuti',
-            'payload'        => ['teams' => $teamRows, 'employees' => $empRows, 'leaves' => $leaves, 'types' => $types, 'holidays' => $holidays],
+            'payload'        => $payload,
             'teams'          => $teams,
             'selectedTeamId' => $teamId,
             'initialDate'    => $initialDate,

@@ -503,6 +503,11 @@
     background-color: rgba(217, 164, 4, 0.11);
 }
 
+.cuti-admin .fc-daygrid-day.cal-selected {
+    outline: 2px solid var(--cuti-ink);
+    outline-offset: -2px;
+}
+
 .cuti-admin .cal-summary {
     padding: 0 3px 3px;
 }
