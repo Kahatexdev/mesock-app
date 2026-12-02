@@ -1,7 +1,7 @@
 # Sistem Pengajuan Cuti Karyawan (PWA) — PRD & Desain Implementasi untuk `mesock-app`
 
 > **Status:** Revisi siap implementasi. Menggantikan rancangan awal yang berdiri sendiri (React/Vite + Node/PHP proxy + JWT).
-> **Status implementasi (1 Des 2026):** grup Shield `karyawan`/`staff`, UI `/users`, skema cuti, login NIK + tanggal lahir (HRS/lokal), kalkulasi kuota, portal PWA, pengajuan, lampiran privat, dan approval staff satu lapis sudah diimplementasikan. Notifikasi, Web Push, dan approval dua lapis supervisor/HRD belum.
+> **Status implementasi (2 Des 2026):** grup Shield `karyawan`/`staff`, UI `/users`, skema cuti, login NIK + tanggal lahir (HRS/lokal), kalkulasi kuota, portal PWA ("Kartu Absen"), pengajuan, lampiran privat, approval staff satu lapis, sentralisasi `LeaveWorkflow` di `/leaves` + portal, notifikasi in-app (`/cuti/notifikasi`), halaman kuota HRD (`/leaves/kuota`), serta perbaikan URL bersih/manifest/SW relatif/ikon PNG sudah diimplementasikan. Web Push, sinkronisasi HRS massal (`hrs:sync-employees`), ekspor CSV/PDF, dan approval dua lapis supervisor/HRD belum.
 > **Tanggal:** 1 Desember 2026
 > **Target aplikasi:** `mesock-app` (CodeIgniter 4, Shield, MySQL, Soft UI Dashboard)
 > **Prinsip adaptasi:** memakai ulang fondasi yang sudah ada, menambah seminimal mungkin, dan tidak memaksakan teknologi baru yang tidak sesuai dengan proyek.
@@ -52,9 +52,12 @@ Dokumen sebelumnya merancang aplikasi PWA terpisah dengan frontend React/Vite, b
 | Skema: identitas HRS, libur nasional, kuota, kebijakan jenis cuti, kolom lampiran, log audit | Selesai |
 | Login karyawan NIK + tanggal lahir (HRS dengan fallback lokal) | Selesai |
 | Kalkulator hari efektif + kuota (potong hari libur rutin/nasional) | Selesai |
-| Portal PWA: dashboard, ajukan, riwayat, detail, profil, lampiran privat | Selesai |
-| Approval staff satu lapis (`/persetujuan/cuti`) | Selesai |
-| Notifikasi in-app / Web Push | Belum |
+| Portal PWA: dashboard, ajukan, riwayat, detail, profil, lampiran privat, UI "Kartu Absen" | Selesai |
+| Approval staff satu lapis (`/persetujuan/cuti`) & sentralisasi `LeaveWorkflow` di `/leaves` | Selesai |
+| Notifikasi in-app (`leave_notifications`, `LeaveNotifier`, `/cuti/notifikasi`, badge) | Selesai |
+| Kuota HRD (`/leaves/kuota`) (P1) | Selesai |
+| Perbaikan URL bersih (`indexPage = ''`), manifest/SW relatif subdirektori, update SW, ikon PNG (`pwa:icons`) | Selesai |
+| Web Push | Belum (target P2) |
 | Approval dua lapis supervisor/HRD | Belum (target fase lanjutan) |
 
 Catatan: tahap ini hanya mengelola dua peran di UI. Tugas supervisor/HRD pada bagian workflow di bawah adalah target fase lanjutan; pada tahap ini peran internal dipegang `staff`.
@@ -75,7 +78,7 @@ Catatan: tahap ini hanya mengelola dua peran di UI. Tugas supervisor/HRD pada ba
 | Otorisasi halaman | Filter `session`; filter kustom `teamaccess`; helper `is_super_team()` mengecek `teams.code === 'IE'` | Menu `/leaves` saat ini khusus tim IE |
 | Database | MySQLi, database `mesocks-app`; migrasi di `app/Database/Migrations` | Tambah migrasi baru; jangan membuat database terpisah |
 | Zona waktu | `appTimezone = 'UTC'` (`app/Config/App.php`) | **Harus diubah** ke `Asia/Jakarta` agar tanggal cuti benar |
-| URL | `app.indexPage = 'index.php'`; `.env` `app.baseURL = 'http://192.168.1.5/mesock-app/public/'` | Untuk URL PWA bersih, set `app.indexPage = ''` dan pastikan rewrite |
+| URL | `app.indexPage = 'index.php'`; `.env` `app.baseURL = 'http://172.23.36.126/mesock-app/public/'` | Untuk URL PWA bersih, set `app.indexPage = ''` dan pastikan rewrite |
 | UI | Soft UI Dashboard (Bootstrap 5), Open Sans, Nucleo Icons, Font Awesome, jQuery 3.7.1, DataTables, Select2, SweetAlert2, FullCalendar | Layout PWA memakai subset aset; jangan memuat DataTables/FullCalendar di halaman PWA |
 | PDF | `dompdf/dompdf ^3.1` | Ekspor PDF tersedia tanpa dependency baru |
 | Sanitasi | `ezyang/htmlpurifier ^4.19` | Pakai untuk konten kaya; alasan cuti cukup `esc()` |
