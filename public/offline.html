@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Offline | ME Socks Cuti</title>
+    <style>
+        body {
+            align-items: center;
+            background: #EEF0F3;
+            color: #14213D;
+            display: flex;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            justify-content: center;
+            margin: 0;
+            min-height: 100vh;
+            padding: 24px 16px;
+        }
+
+        .box {
+            background: #FFFFFF;
+            border: 1px solid #D8DDE4;
+            border-radius: 14px;
+            max-width: 380px;
+            padding: 26px 22px;
+            width: 100%;
+        }
+
+        .brand {
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            margin-bottom: 14px;
+        }
+
+        .brand span {
+            color: #5B6675;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .cut {
+            border-top: 1px dashed #D8DDE4;
+            margin: 14px -22px;
+        }
+
+        h1 {
+            font-size: 18px;
+            font-weight: 700;
+            margin: 0 0 6px;
+        }
+
+        p {
+            color: #5B6675;
+            font-size: 13px;
+            line-height: 1.5;
+            margin: 0 0 18px;
+        }
+
+        button {
+            background: #14213D;
+            border: 0;
+            border-radius: 12px;
+            color: #FFFFFF;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            min-height: 48px;
+            padding: 12px 18px;
+            width: 100%;
+        }
+
+        button:hover {
+            background: #0E1729;
+        }
+    </style>
+</head>
+<body>
+    <main class="box">
+        <div class="brand">ME Socks <span>Cuti</span></div>
+        <div class="cut" aria-hidden="true"></div>
+        <h1>Kamu sedang offline</h1>
+        <p>Halaman cuti membutuhkan koneksi internet agar saldo dan status tetap akurat. Sambungkan perangkat lalu coba lagi.</p>
+        <button type="button" onclick="location.reload()">Coba lagi</button>
+    </main>
+</body>
+</html>

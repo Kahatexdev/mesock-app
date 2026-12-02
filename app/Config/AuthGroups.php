@@ -57,6 +57,14 @@ class AuthGroups extends ShieldAuthGroups
             'title'       => 'User',
             'description' => 'General users of the site. Often customers.',
         ],
+        'karyawan' => [
+            'title'       => 'Karyawan',
+            'description' => 'Akses portal cuti karyawan (self-service).',
+        ],
+        'staff' => [
+            'title'       => 'Staff',
+            'description' => 'Staff internal yang dapat ditugaskan sebagai approver/admin cuti.',
+        ],
         'beta' => [
             'title'       => 'Beta User',
             'description' => 'Has access to beta-level features.',
@@ -110,6 +118,8 @@ class AuthGroups extends ShieldAuthGroups
             'beta.access',
         ],
         'user' => [],
+        'karyawan' => [],
+        'staff' => [],
         'beta' => [
             'beta.access',
         ],

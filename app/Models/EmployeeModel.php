@@ -11,7 +11,18 @@ class EmployeeModel extends Model
     protected $useAutoIncrement = true;
     protected $returnType       = 'array';
 
-    protected $allowedFields = ['name', 'team_id', 'weekly_off_day', 'is_active'];
+    protected $allowedFields = [
+        'name',
+        'team_id',
+        'weekly_off_day',
+        'is_active',
+        'nik',
+        'hrs_employee_id',
+        'card_code',
+        'birth_date',
+        'shift',
+        'hrs_synced_at',
+    ];
 
     protected $useTimestamps = true;
     protected $dateFormat    = 'datetime';
@@ -19,8 +30,11 @@ class EmployeeModel extends Model
     protected $updatedField  = 'updated_at';
 
     protected $validationRules = [
-        'name'    => 'required|max_length[150]',
-        'team_id' => 'permit_empty|is_natural_no_zero',
+        'id'         => 'permit_empty|is_natural',
+        'name'       => 'required|max_length[150]',
+        'team_id'    => 'permit_empty|is_natural_no_zero',
+        'nik'        => 'permit_empty|max_length[20]|is_unique[employees.nik,id,{id}]',
+        'birth_date' => 'permit_empty|valid_date[Y-m-d]',
     ];
 
     public function getActiveWithTeam(): array
@@ -41,5 +55,142 @@ class EmployeeModel extends Model
             ->findAll();
 
         return array_column($rows, 'total', 'team_id');
+    }
+
+    public function findByNik(string $nik): ?array
+    {
+        return $this->where('nik', trim($nik))->first();
+    }
+
+    /**
+     * Upsert data karyawan dari payload HRS (atau fallback lokal).
+     */
+    public function upsertFromHrs(array $payload): array
+    {
+        $nik = trim((string) ($payload['nik'] ?? ''));
+
+        if ($nik === '') {
+            throw new \InvalidArgumentException('NIK karyawan kosong.');
+        }
+
+        $existing = $this->where('nik', $nik)->first();
+
+        $name = trim((string) ($payload['nama_karyawan'] ?? $payload['name'] ?? ($existing['name'] ?? '')));
+
+        if ($name === '') {
+            $name = $existing['name'] ?? $nik;
+        }
+
+        $data = [
+            'nik'       => $nik,
+            'name'      => $name,
+            'is_active' => 1,
+        ];
+
+        if (! empty($payload['hrs_employee_id'])) {
+            $data['hrs_employee_id'] = $payload['hrs_employee_id'];
+        }
+
+        if (! empty($payload['card_code'])) {
+            $data['card_code'] = $payload['card_code'];
+        }
+
+        if (! empty($payload['birth_date'])) {
+            $data['birth_date'] = $payload['birth_date'];
+        }
+
+        if (! empty($payload['shift'])) {
+            $data['shift'] = $payload['shift'];
+        }
+
+        if (array_key_exists('status_aktif', $payload)) {
+            $data['is_active'] = strtolower(trim((string) $payload['status_aktif'])) === 'aktif' ? 1 : 0;
+        } elseif (array_key_exists('is_active', $payload)) {
+            $data['is_active'] = (int) $payload['is_active'];
+        }
+
+        if (array_key_exists('team_id', $payload)) {
+            $data['team_id'] = $payload['team_id'] !== null ? (int) $payload['team_id'] : null;
+        } elseif (array_key_exists('nama_bagian', $payload)) {
+            $data['team_id'] = $this->resolveTeamId((string) $payload['nama_bagian']);
+        }
+
+        if (array_key_exists('weekly_off_day', $payload)) {
+            $data['weekly_off_day'] = $payload['weekly_off_day'] !== null ? (int) $payload['weekly_off_day'] : null;
+        } elseif (array_key_exists('libur', $payload)) {
+            $data['weekly_off_day'] = $this->mapWeeklyOffDay((string) $payload['libur']);
+        }
+
+        $data['hrs_synced_at'] = date('Y-m-d H:i:s');
+
+        if ($existing) {
+            // Isi primary key agar placeholder {id} pada aturan is_unique terisi.
+            $data['id'] = $existing['id'];
+
+            if (! $this->update($existing['id'], $data)) {
+                throw new \RuntimeException('Gagal memperbarui data karyawan: ' . implode(', ', $this->errors()));
+            }
+
+            return $this->find($existing['id']);
+        }
+
+        $id = $this->insert($data);
+
+        if (! $id) {
+            throw new \RuntimeException('Gagal menyimpan data karyawan: ' . implode(', ', $this->errors()));
+        }
+
+        return $this->find($id);
+    }
+
+    private function resolveTeamId(string $bagian): ?int
+    {
+        $bagian = trim($bagian);
+
+        if ($bagian === '') {
+            return null;
+        }
+
+        $teamModel = new TeamModel();
+        $team      = $teamModel->groupStart()
+            ->where('name', $bagian)
+            ->orWhere('code', $bagian)
+            ->groupEnd()
+            ->first();
+
+        if ($team) {
+            return (int) $team['id'];
+        }
+
+        $map  = config('Hrs')->teamMap ?? [];
+        $code = $map[$bagian] ?? null;
+
+        if ($code === null) {
+            log_message('warning', 'Tim HRS tidak dikenali: {bagian}', ['bagian' => $bagian]);
+
+            return null;
+        }
+
+        $team = $teamModel->where('code', $code)->first();
+
+        return $team ? (int) $team['id'] : null;
+    }
+
+    private function mapWeeklyOffDay(string $libur): ?int
+    {
+        $key = mb_strtolower(trim($libur));
+
+        $map = [
+            'minggu' => 0,
+            'senin'  => 1,
+            'selasa' => 2,
+            'rabu'   => 3,
+            'kamis'  => 4,
+            'jumat'  => 5,
+            "jum'at" => 5,
+            'sabtu'  => 6,
+        ];
+
+        return $map[$key] ?? null;
     }
 }

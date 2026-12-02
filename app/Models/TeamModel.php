@@ -19,6 +19,7 @@ class TeamModel extends Model
     protected $updatedField  = 'updated_at';
 
     protected $validationRules = [
+        'id'   => 'permit_empty|is_natural',
         'name' => 'required|max_length[100]',
         'code' => 'required|max_length[30]|is_unique[teams.code,id,{id}]',
     ];

@@ -2,7 +2,11 @@
 
 namespace App\Controllers;
 
+use App\Libraries\LeaveCalculator;
+use App\Libraries\LeaveWorkflow;
 use App\Models\EmployeeModel;
+use App\Models\HolidayModel;
+use App\Models\LeaveRequestLogModel;
 use App\Models\LeaveRequestModel;
 use App\Models\LeaveTypeModel;
 use App\Models\TeamModel;
@@ -46,59 +50,58 @@ class LeaveController extends BaseController
 
     public function create()
     {
+        $employees    = (new EmployeeModel())->getActiveWithTeam();
+        $year         = (int) date('Y');
+        $holidayModel = new HolidayModel();
+        $holidays     = array_values(array_unique(array_merge(
+            $holidayModel->getActiveDates($year),
+            $holidayModel->getActiveDates($year + 1)
+        )));
+
+        $calculator = new LeaveCalculator();
+        $quotaMap   = [];
+
+        foreach ($employees as $employee) {
+            $empId            = (int) $employee['id'];
+            $quotaMap[$empId] = $calculator->summary($empId, $year);
+        }
+
         return view('leaves/form', [
             'title'     => 'Catat Cuti / Izin',
             'types'     => (new LeaveTypeModel())->where('is_active', 1)->findAll(),
-            'employees' => (new EmployeeModel())->getActiveWithTeam(),
+            'employees' => $employees,
+            'holidays'  => $holidays,
+            'quotaMap'  => $quotaMap,
         ]);
     }
 
     public function store()
     {
-        $request    = service('request');
-        $employeeId = (int) $request->getPost('employee_id');
-        $startDate  = $request->getPost('start_date');
-        $endDate    = $request->getPost('end_date') ?: $startDate;
+        $request     = service('request');
+        $employeeId  = (int) $request->getPost('employee_id');
+        $startDate   = (string) $request->getPost('start_date');
+        $endDate     = (string) ($request->getPost('end_date') ?: $startDate);
+        $autoApprove = (bool) $request->getPost('auto_approve');
 
-        if (! $employeeId || ! (new EmployeeModel())->find($employeeId)) {
+        if ($employeeId < 1) {
             return redirect()->back()->withInput()->with('errors', ['Pilih nama karyawan dulu.']);
         }
 
-        if (! $startDate) {
-            return redirect()->back()->withInput()->with('errors', ['Tanggal mulai wajib diisi.']);
-        }
-
-        if ($endDate < $startDate) {
-            return redirect()->back()->withInput()->with('errors', ['Tanggal selesai tidak boleh lebih awal dari tanggal mulai.']);
-        }
-
-        $leaveModel = new LeaveRequestModel();
-
-        if ($leaveModel->hasOverlap($employeeId, $startDate, $endDate)) {
-            return redirect()->back()->withInput()->with('errors', ['Karyawan ini sudah punya catatan cuti di rentang tanggal tersebut.']);
-        }
-
-        $autoApprove = (bool) $request->getPost('auto_approve');
-
-        $data = [
-            'employee_id'   => $employeeId,
-            'leave_type_id' => $request->getPost('leave_type_id'),
-            'start_date'    => $startDate,
-            'end_date'      => $endDate,
-            'reason'        => $request->getPost('reason'),
-            'status'        => $autoApprove ? 'approved' : 'pending',
-            'requested_by'  => auth()->id(),
-            'approved_by'   => $autoApprove ? auth()->id() : null,
-            'approved_at'   => $autoApprove ? date('Y-m-d H:i:s') : null,
-        ];
-
-        if (! $leaveModel->insert($data)) {
-            return redirect()->back()->withInput()->with('errors', $leaveModel->errors());
+        try {
+            $leaveId = (new LeaveWorkflow())->submit([
+                'employee_id'   => $employeeId,
+                'leave_type_id' => (int) $request->getPost('leave_type_id'),
+                'start_date'    => $startDate,
+                'end_date'      => $endDate,
+                'reason'        => $request->getPost('reason'),
+            ], (int) auth()->id(), $autoApprove);
+        } catch (\Throwable $e) {
+            return redirect()->back()->withInput()->with('errors', [$e->getMessage()]);
         }
 
         session()->setFlashdata('success', $autoApprove ? 'Cuti/izin berhasil dicatat.' : 'Tersimpan. Cek dampaknya ke tim di bawah, lalu setujui atau tolak.');
 
-        return redirect()->to('/leaves/' . $leaveModel->getInsertID());
+        return redirect()->to('/leaves/' . $leaveId);
     }
 
     public function detail(int $id)
@@ -127,88 +130,70 @@ class LeaveController extends BaseController
             'conflicts'   => $conflicts,
             'teamSize'    => $teamSize,
             'hasWarning'  => $hasWarning,
+            'quota'       => (new LeaveCalculator())->summary((int) $leave['employee_id'], (int) substr($leave['start_date'], 0, 4)),
+            'logs'        => (new LeaveRequestLogModel())->getForLeave($id),
             'isSuperTeam' => true,
         ]);
     }
 
     public function approve(int $id)
     {
-        $leaveModel = new LeaveRequestModel();
-        $leave      = $leaveModel->find($id);
+        $leave = (new LeaveRequestModel())->find($id);
 
         if (! $leave) {
             throw PageNotFoundException::forPageNotFound();
-        }
-
-        if ($leave['status'] !== 'pending') {
-            session()->setFlashdata('error', 'Pengajuan ini sudah diproses.');
-
-            return redirect()->to('/leaves/' . $id);
-        }
-
-        $leaveModel->update($id, [
-            'status'        => 'approved',
-            'approved_by'   => auth()->id(),
-            'approved_at'   => date('Y-m-d H:i:s'),
-            'approval_note' => service('request')->getPost('approval_note') ?: null,
-        ]);
-
-        session()->setFlashdata('success', 'Disetujui.');
-
-        return redirect()->to('/leaves?status=pending');
-    }
-
-    public function reject(int $id)
-    {
-        $leaveModel = new LeaveRequestModel();
-        $leave      = $leaveModel->find($id);
-
-        if (! $leave) {
-            throw PageNotFoundException::forPageNotFound();
-        }
-
-        if ($leave['status'] !== 'pending') {
-            session()->setFlashdata('error', 'Pengajuan ini sudah diproses.');
-
-            return redirect()->to('/leaves/' . $id);
         }
 
         $note = trim((string) service('request')->getPost('approval_note'));
 
-        if ($note === '') {
-            session()->setFlashdata('error', 'Alasan penolakan wajib diisi.');
-
-            return redirect()->to('/leaves/' . $id);
+        try {
+            (new LeaveWorkflow())->approve($id, (int) auth()->id(), $note !== '' ? $note : null);
+            session()->setFlashdata('success', 'Disetujui.');
+        } catch (\Throwable $e) {
+            session()->setFlashdata('error', $e->getMessage());
         }
 
-        $leaveModel->update($id, [
-            'status'        => 'rejected',
-            'approved_by'   => auth()->id(),
-            'approved_at'   => date('Y-m-d H:i:s'),
-            'approval_note' => $note,
-        ]);
+        return redirect()->to('/leaves/' . $id);
+    }
 
-        session()->setFlashdata('success', 'Ditolak.');
+    public function reject(int $id)
+    {
+        $leave = (new LeaveRequestModel())->find($id);
 
-        return redirect()->to('/leaves?status=pending');
+        if (! $leave) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        $note = trim((string) service('request')->getPost('approval_note'));
+
+        try {
+            (new LeaveWorkflow())->reject($id, (int) auth()->id(), $note);
+            session()->setFlashdata('success', 'Ditolak.');
+        } catch (\Throwable $e) {
+            session()->setFlashdata('error', $e->getMessage());
+        }
+
+        return redirect()->to('/leaves/' . $id);
     }
 
     public function cancel(int $id)
     {
-        $leaveModel = new LeaveRequestModel();
-        $leave      = $leaveModel->find($id);
+        $leave = (new LeaveRequestModel())->find($id);
 
-        if (! $leave || ! in_array($leave['status'], ['pending', 'approved'], true)) {
-            session()->setFlashdata('error', 'Data ini tidak bisa dibatalkan.');
-
-            return redirect()->to('/leaves');
+        if (! $leave) {
+            throw PageNotFoundException::forPageNotFound();
         }
 
-        $leaveModel->update($id, ['status' => 'cancelled']);
+        $note = trim((string) service('request')->getPost('cancel_note'));
 
-        session()->setFlashdata('success', 'Dibatalkan.');
+        try {
+            (new LeaveWorkflow())->cancel($id, (int) auth()->id(), true, $note !== '' ? $note : null);
+            session()->setFlashdata('success', 'Dibatalkan.');
+        } catch (\Throwable $e) {
+            session()->setFlashdata('error', $e->getMessage());
+        }
 
-        return redirect()->to('/leaves');
+        return redirect()->to('/leaves/' . $id);
     }
 
     public function calendar()
@@ -288,9 +273,20 @@ class LeaveController extends BaseController
             'color' => $t['color'],
         ], (new LeaveTypeModel())->orderBy('id', 'ASC')->findAll());
 
+        $holidayRows = (new HolidayModel())
+            ->where('is_active', 1)
+            ->where('holiday_date >=', date('Y-m-d', strtotime('-12 months')))
+            ->where('holiday_date <=', date('Y-m-d', strtotime('+12 months')))
+            ->findAll();
+
+        $holidays = [];
+        foreach ($holidayRows as $h) {
+            $holidays[$h['holiday_date']] = $h['name'];
+        }
+
         return view('leaves/calendar', [
             'title'          => 'Kalender Cuti',
-            'payload'        => ['teams' => $teamRows, 'employees' => $empRows, 'leaves' => $leaves, 'types' => $types],
+            'payload'        => ['teams' => $teamRows, 'employees' => $empRows, 'leaves' => $leaves, 'types' => $types, 'holidays' => $holidays],
             'teams'          => $teams,
             'selectedTeamId' => $teamId,
             'initialDate'    => $initialDate,
