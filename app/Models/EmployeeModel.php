@@ -203,16 +203,22 @@ class EmployeeModel extends Model
             $data['is_active'] = (int) $payload['is_active'];
         }
 
-        if (array_key_exists('team_id', $payload)) {
-            $data['team_id'] = $payload['team_id'] !== null ? (int) $payload['team_id'] : null;
-        } elseif (array_key_exists('nama_bagian', $payload)) {
-            $data['team_id'] = $this->resolveTeamId((string) $payload['nama_bagian']);
+        // Jangan ubah team_id karyawan yang sudah ada; tim dikelola manual di master/employees.
+        if (! $existing) {
+            if (array_key_exists('team_id', $payload)) {
+                $data['team_id'] = $payload['team_id'] !== null ? (int) $payload['team_id'] : null;
+            } elseif (array_key_exists('nama_bagian', $payload)) {
+                $data['team_id'] = $this->resolveTeamId((string) $payload['nama_bagian']);
+            }
         }
 
         if (array_key_exists('weekly_off_day', $payload)) {
             $data['weekly_off_day'] = $payload['weekly_off_day'] !== null ? (int) $payload['weekly_off_day'] : null;
         } elseif (array_key_exists('libur', $payload)) {
-            $data['weekly_off_day'] = $this->mapWeeklyOffDay((string) $payload['libur']);
+            $weeklyOffDay = $this->mapWeeklyOffDay((string) $payload['libur']);
+            if ($weeklyOffDay !== null || ! $existing) {
+                $data['weekly_off_day'] = $weeklyOffDay;
+            }
         }
 
         $data['hrs_synced_at'] = date('Y-m-d H:i:s');

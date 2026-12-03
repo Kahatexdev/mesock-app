@@ -16,19 +16,21 @@ class HrSyncEmployees extends BaseCommand
     protected $group       = 'Cuti';
     protected $name        = 'hrs:sync-employees';
     protected $description = 'Sinkronisasi data karyawan dari API HRS ke tabel employees (upsert by NIK).';
-    protected $usage       = 'hrs:sync-employees [--create-users] [--per-page 100] [--dry-run]';
+    protected $usage       = 'hrs:sync-employees [--only-existing] [--create-users] [--per-page 100] [--dry-run]';
     protected $options     = [
-        '--create-users' => 'Buat atau perbarui akun Shield (grup karyawan) untuk karyawan aktif.',
-        '--per-page'     => 'Jumlah data per halaman API HRS (default: 100).',
-        '--dry-run'      => 'Validasi respons API HRS tanpa menulis ke database.',
+        '--only-existing' => 'Hanya perbarui karyawan yang NIK-nya sudah ada di tabel lokal (tanpa menambah baru atau mengubah tim).',
+        '--create-users'  => 'Buat atau perbarui akun Shield (grup karyawan) untuk karyawan aktif.',
+        '--per-page'      => 'Jumlah data per halaman API HRS (default: 100).',
+        '--dry-run'       => 'Validasi respons API HRS tanpa menulis ke database.',
     ];
 
     public function run(array $params)
     {
-        $createUsers = $this->hasFlag($params, 'create-users');
-        $dryRun      = $this->hasFlag($params, 'dry-run');
-        $perPageRaw  = $this->readOption($params, 'per-page', 100);
-        $perPage     = max(1, min(500, (int) $perPageRaw));
+        $onlyExisting = $this->hasFlag($params, 'only-existing');
+        $createUsers  = $this->hasFlag($params, 'create-users');
+        $dryRun       = $this->hasFlag($params, 'dry-run');
+        $perPageRaw   = $this->readOption($params, 'per-page', 100);
+        $perPage      = max(1, min(500, (int) $perPageRaw));
 
         try {
             $rawRows = (new HrsClient())->fetchEmployees($perPage);
@@ -72,6 +74,30 @@ class HrSyncEmployees extends BaseCommand
         }
 
         $rows = array_values($byNik);
+        $db   = db_connect();
+
+        $existingNiks = array_flip(array_map(
+            static fn (array $r): string => strtoupper(trim((string) $r['nik'])),
+            $db->table('employees')->select('nik')->where('nik IS NOT NULL')->where('nik !=', '')->get()->getResultArray()
+        ));
+
+        $skippedNotExisting = 0;
+
+        if ($onlyExisting) {
+            $filtered = [];
+
+            foreach ($rows as $row) {
+                $key = strtoupper(trim((string) ($row['nik'] ?? '')));
+
+                if (isset($existingNiks[$key])) {
+                    $filtered[] = $row;
+                } else {
+                    $skippedNotExisting++;
+                }
+            }
+
+            $rows = $filtered;
+        }
 
         if ($dryRun) {
             $activeCount   = 0;
@@ -86,25 +112,20 @@ class HrSyncEmployees extends BaseCommand
             }
 
             CLI::write(sprintf(
-                '[DRY-RUN] Diterima: %d | NIK unik: %d | Aktif: %d | Nonaktif: %d | Dilewati (tanpa NIK): %d',
+                '[DRY-RUN] Diterima: %d | Diproses: %d | Aktif: %d | Nonaktif: %d | Dilewati (tanpa NIK): %d%s',
                 count($rawRows),
                 count($rows),
                 $activeCount,
                 $inactiveCount,
-                $skippedNoNik
+                $skippedNoNik,
+                $onlyExisting ? ' | Dilewati (NIK belum ada di lokal): ' . $skippedNotExisting : ''
             ), 'cyan');
 
             return EXIT_SUCCESS;
         }
 
-        $db            = db_connect();
         $employeeModel = new EmployeeModel();
         $provisioner   = new EmployeeProvisioner();
-
-        $existingNiks = array_flip(array_map(
-            static fn (array $r): string => strtoupper(trim((string) $r['nik'])),
-            $db->table('employees')->select('nik')->where('nik IS NOT NULL')->get()->getResultArray()
-        ));
 
         $inserted    = 0;
         $updated     = 0;
@@ -117,6 +138,11 @@ class HrSyncEmployees extends BaseCommand
             foreach ($rows as $row) {
                 $nik           = trim((string) $row['nik']);
                 $existedBefore = isset($existingNiks[strtoupper($nik)]);
+
+                if ($onlyExisting) {
+                    unset($row['team_id'], $row['nama_bagian']);
+                }
+
                 $employee      = $employeeModel->upsertFromHrs($row);
 
                 if ($existedBefore) {
@@ -151,12 +177,13 @@ class HrSyncEmployees extends BaseCommand
         }
 
         CLI::write(sprintf(
-            'Sinkronisasi HRS selesai. Total unik: %d | Baru: %d | Diperbarui: %d | Nonaktif: %d | Dilewati tanpa NIK: %d | Akun Shield: %d',
+            'Sinkronisasi HRS selesai. Total diproses: %d | Baru: %d | Diperbarui: %d | Nonaktif: %d | Dilewati tanpa NIK: %d%s | Akun Shield: %d',
             count($rows),
             $inserted,
             $updated,
             $inactive,
             $skippedNoNik,
+            $onlyExisting ? ' | Dilewati bukan lokal: ' . $skippedNotExisting : '',
             $provisioned
         ), 'green');
 

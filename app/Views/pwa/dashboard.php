@@ -27,7 +27,11 @@ $isCritical = $remaining <= 1;
 
     <?php if ($isCritical) : ?>
         <p class="pwa-ticket-warning">
-            <?= $remaining === 0 ? 'Kuota periode ini habis.' : 'Kuota tinggal 1 hari.' ?>
+            <?php if (! empty($quota['is_expired'])) : ?>
+                Masa berlaku kuota (8 bulan) berakhir.
+            <?php else : ?>
+                <?= $remaining === 0 ? 'Kuota periode ini habis.' : 'Kuota tinggal 1 hari.' ?>
+            <?php endif; ?>
             <?= ! empty($quota['reset_date']) ? 'Reset pada ' . esc(leave_date_id($quota['reset_date'])) . '.' : 'Hubungi HRD bila perlu penyesuaian.' ?>
         </p>
     <?php endif; ?>

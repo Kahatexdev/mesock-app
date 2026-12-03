@@ -70,15 +70,18 @@ class LeaveCalculator
     }
 
     /**
-     * Tentukan periode kuota aktif berbasis siklus N bulan (default 8 bulan) dari tanggal masuk.
+     * Tentukan periode kuota aktif: reset tiap tanggal masuk (siklus 12 bulan),
+     * sedangkan masa berlaku kuota hanya N bulan (default 8 bulan) sejak tanggal reset.
      *
-     * @return array{period_year: int, period_start: string, period_end: string, reset_date: string, cycle_index: int}
+     * @return array{period_year: int, period_start: string, period_end: string, reset_date: string, cycle_index: int, is_expired: bool}
      */
-    public function activePeriod(?string $hireDate, ?string $referenceDate = null, ?int $cycleMonths = null): array
+    public function activePeriod(?string $hireDate, ?string $referenceDate = null, ?int $validityMonths = null, ?int $resetMonths = null): array
     {
-        $cycleMonths ??= max(1, (int) config('Cuti')->quotaResetMonths);
-        $refStr      = $referenceDate !== null && $referenceDate !== '' ? substr($referenceDate, 0, 10) : date('Y-m-d');
-        $ref         = \DateTimeImmutable::createFromFormat('Y-m-d', $refStr) ?: new \DateTimeImmutable(date('Y-m-d'));
+        $resetMonths    ??= max(1, (int) config('Cuti')->quotaResetMonths);
+        $validityMonths ??= max(1, min($resetMonths, (int) config('Cuti')->quotaValidityMonths));
+        $refStr           = $referenceDate !== null && $referenceDate !== '' ? substr($referenceDate, 0, 10) : date('Y-m-d');
+        $ref              = \DateTimeImmutable::createFromFormat('Y-m-d', $refStr) ?: new \DateTimeImmutable(date('Y-m-d'));
+        $refYmd           = $ref->format('Y-m-d');
 
         $hireStr = $hireDate !== null ? substr(trim($hireDate), 0, 10) : '';
         $anchor  = $hireStr !== '' ? \DateTimeImmutable::createFromFormat('Y-m-d', $hireStr) : false;
@@ -92,6 +95,7 @@ class LeaveCalculator
                 'period_end'   => $year . '-12-31',
                 'reset_date'   => ($year + 1) . '-01-01',
                 'cycle_index'  => 0,
+                'is_expired'   => false,
             ];
         }
 
@@ -108,19 +112,23 @@ class LeaveCalculator
                 $monthsDiff--;
             }
 
-            $cycleIndex = intdiv(max(0, $monthsDiff), $cycleMonths);
+            $cycleIndex = intdiv(max(0, $monthsDiff), $resetMonths);
         }
 
-        $periodStart = $this->addMonthsClamped($anchor, $cycleIndex * $cycleMonths);
-        $resetDate   = $this->addMonthsClamped($anchor, ($cycleIndex + 1) * $cycleMonths);
-        $periodEnd   = $resetDate->modify('-1 day');
+        $periodStart  = $this->addMonthsClamped($anchor, $cycleIndex * $resetMonths);
+        $resetDate    = $this->addMonthsClamped($anchor, ($cycleIndex + 1) * $resetMonths);
+        $validityEnd  = $this->addMonthsClamped($periodStart, $validityMonths)->modify('-1 day');
+        $maxCycleEnd  = $resetDate->modify('-1 day');
+        $periodEnd    = $validityEnd < $maxCycleEnd ? $validityEnd : $maxCycleEnd;
+        $periodEndYmd = $periodEnd->format('Y-m-d');
 
         return [
             'period_year'  => (int) $periodStart->format('Y'),
             'period_start' => $periodStart->format('Y-m-d'),
-            'period_end'   => $periodEnd->format('Y-m-d'),
+            'period_end'   => $periodEndYmd,
             'reset_date'   => $resetDate->format('Y-m-d'),
             'cycle_index'  => $cycleIndex,
+            'is_expired'   => $refYmd > $periodEndYmd,
         ];
     }
 
@@ -169,12 +177,14 @@ class LeaveCalculator
         $carryOver = $cutiConfig->allowCarryOver ? (int) $quotaRow['carry_over'] : 0;
         $total     = $quota + $carryOver;
         $used      = $usedHris + $usedApp;
+        $isExpired = (bool) ($period['is_expired'] ?? false);
 
         return [
             'year'         => $period['period_year'],
             'period_start' => $period['period_start'],
             'period_end'   => $period['period_end'],
             'reset_date'   => $period['reset_date'],
+            'is_expired'   => $isExpired,
             'quota'        => $quota,
             'carry_over'   => $carryOver,
             'total'        => $total,
@@ -182,7 +192,7 @@ class LeaveCalculator
             'used_app'     => $usedApp,
             'used'         => $used,
             'pending'      => $pending,
-            'remaining'    => max(0, $total - $used - $pending),
+            'remaining'    => $isExpired ? 0 : max(0, $total - $used - $pending),
         ];
     }
 
