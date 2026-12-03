@@ -4,9 +4,12 @@
 
 <?php
 $days = [0 => 'Minggu', 1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu'];
-$offDay = $employee['weekly_off_day'] !== null ? ($days[(int) $employee['weekly_off_day']] ?? '-') : 'Belum diatur';
 ?>
 
+<?php if (! empty($employee)) : ?>
+<?php
+$offDay = $employee['weekly_off_day'] !== null ? ($days[(int) $employee['weekly_off_day']] ?? '-') : 'Belum diatur';
+?>
 <div class="pwa-card">
     <h2>Profil karyawan</h2>
 
@@ -40,6 +43,15 @@ $offDay = $employee['weekly_off_day'] !== null ? ($days[(int) $employee['weekly_
             <span class="value"><?= esc(leave_date_id($quota['reset_date'])) ?></span>
         </div>
     <?php endif; ?>
+</div>
+<?php endif; ?>
+
+<div class="pwa-card">
+    <h2>Notifikasi HP</h2>
+    <div class="pwa-install">
+        <p id="pwa-push-status" class="mb-2">Memeriksa dukungan notifikasi...</p>
+        <button type="button" id="pwa-push-toggle" class="btn pwa-btn-primary w-100 d-none">Aktifkan notifikasi HP</button>
+    </div>
 </div>
 
 <div class="pwa-card">

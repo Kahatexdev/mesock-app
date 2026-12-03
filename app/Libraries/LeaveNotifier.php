@@ -18,21 +18,26 @@ class LeaveNotifier
 
     public function submitted(array $leave, int $actorUserId): void
     {
-        $info = $this->describe($leave);
+        $info       = $this->describe($leave);
+        $recipients = $this->staffUserIds($actorUserId);
+        $title      = 'Pengajuan cuti baru';
+        $message    = sprintf(
+            '%s mengajukan %s %s s/d %s (%d hari efektif).',
+            $info['name'],
+            $info['type'],
+            $info['start'],
+            $info['end'],
+            $info['days']
+        );
 
-        $this->notifications->createForUsers($this->staffUserIds($actorUserId), [
+        $this->notifications->createForUsers($recipients, [
             'leave_request_id' => (int) $leave['id'],
             'type'             => 'submitted',
-            'title'            => 'Pengajuan cuti baru',
-            'message'          => sprintf(
-                '%s mengajukan %s %s s/d %s (%d hari efektif).',
-                $info['name'],
-                $info['type'],
-                $info['start'],
-                $info['end'],
-                $info['days']
-            ),
+            'title'            => $title,
+            'message'          => $message,
         ]);
+
+        $this->push($recipients, $title, $message, site_url('cuti/persetujuan/' . (int) $leave['id']), (int) $leave['id']);
     }
 
     public function decided(array $leave, string $decision, int $actorUserId): void
@@ -46,6 +51,7 @@ class LeaveNotifier
         $info     = $this->describe($leave);
         $approved = $decision === 'approved';
         $note     = trim((string) ($leave['approval_note'] ?? ''));
+        $title    = $approved ? 'Pengajuan cuti disetujui' : 'Pengajuan cuti ditolak';
         $message  = sprintf(
             'Pengajuan %s %s s/d %s %s.',
             $info['type'],
@@ -61,9 +67,11 @@ class LeaveNotifier
         $this->notifications->createForUsers([$recipient], [
             'leave_request_id' => (int) $leave['id'],
             'type'             => $approved ? 'approved' : 'rejected',
-            'title'            => $approved ? 'Pengajuan cuti disetujui' : 'Pengajuan cuti ditolak',
+            'title'            => $title,
             'message'          => $message,
         ]);
+
+        $this->push([$recipient], $title, $message, site_url('cuti/riwayat/' . (int) $leave['id']), (int) $leave['id']);
     }
 
     public function cancelled(array $leave, int $actorUserId, bool $byStaff): void
@@ -79,17 +87,44 @@ class LeaveNotifier
             return;
         }
 
+        $title   = 'Pengajuan cuti dibatalkan';
+        $message = sprintf(
+            'Pengajuan %s %s s/d %s dibatalkan.',
+            $info['type'],
+            $info['start'],
+            $info['end']
+        );
+
         $this->notifications->createForUsers($recipients, [
             'leave_request_id' => (int) $leave['id'],
             'type'             => 'cancelled',
-            'title'            => 'Pengajuan cuti dibatalkan',
-            'message'          => sprintf(
-                'Pengajuan %s %s s/d %s dibatalkan.',
-                $info['type'],
-                $info['start'],
-                $info['end']
-            ),
+            'title'            => $title,
+            'message'          => $message,
         ]);
+
+        $url = $byStaff
+            ? site_url('cuti/riwayat/' . (int) $leave['id'])
+            : site_url('cuti/persetujuan/' . (int) $leave['id']);
+
+        $this->push($recipients, $title, $message, $url, (int) $leave['id']);
+    }
+
+    private function push(array $userIds, string $title, string $message, string $url, int $leaveId): void
+    {
+        if ($userIds === []) {
+            return;
+        }
+
+        try {
+            (new WebPushNotifier())->sendToUsers($userIds, [
+                'title' => $title,
+                'body'  => $message,
+                'url'   => $url,
+                'tag'   => 'leave-' . $leaveId,
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', 'WebPush gagal: ' . $e->getMessage());
+        }
     }
 
     public function ownerUserId(array $leave): ?int

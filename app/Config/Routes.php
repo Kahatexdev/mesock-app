@@ -28,6 +28,8 @@ $routes->group('', ['filter' => 'session'], static function ($routes) {
         $routes->get('notifikasi', 'Cuti\PortalController::notifications');
         $routes->post('notifikasi/(:num)/baca', 'Cuti\PortalController::readNotification/$1', ['filter' => 'csrf']);
         $routes->post('notifikasi/baca-semua', 'Cuti\PortalController::readAllNotifications', ['filter' => 'csrf']);
+        $routes->post('push/subscribe', 'Cuti\PushController::subscribe', ['filter' => 'csrf']);
+        $routes->post('push/unsubscribe', 'Cuti\PushController::unsubscribe', ['filter' => 'csrf']);
         $routes->group('persetujuan', ['filter' => 'staffaccess'], static function ($routes) {
             $routes->get('/', 'PersetujuanController::pwaIndex');
             $routes->get('(:num)', 'PersetujuanController::pwaDetail/$1');
