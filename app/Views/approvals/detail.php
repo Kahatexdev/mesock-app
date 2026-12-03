@@ -23,7 +23,12 @@
                 <?= esc($leave['team_name'] ?? 'Tanpa tim') ?><?= ! empty($leave['employee_nik']) ? ' &middot; NIK ' . esc($leave['employee_nik']) : '' ?>
             </p>
         </div>
-        <?= leave_status_badge($leave['status'], true) ?>
+        <div class="cuti-actions">
+            <a href="<?= site_url('cuti/persetujuan/' . (int) $leave['id']) ?>" class="cuti-btn-outline">
+                <i class="ni ni-mobile-button" aria-hidden="true"></i> Versi PWA
+            </a>
+            <?= leave_status_badge($leave['status'], true) ?>
+        </div>
     </div>
 
     <div class="row g-3">
@@ -58,14 +63,7 @@
                         <span class="label">Diajukan oleh</span>
                         <span class="value"><?= esc($leave['requester_name'] ?? '-') ?>, <?= esc(leave_date_id($leave['created_at'])) ?> <?= date('H:i', strtotime($leave['created_at'])) ?></span>
                     </div>
-                    <?php if (! empty($leave['attachment_path'])) : ?>
-                        <div class="cuti-ledger-row">
-                            <span class="label">Lampiran</span>
-                            <span class="value">
-                                <a href="<?= site_url('cuti/lampiran/' . $leave['id']) ?>" target="_blank" rel="noopener"><?= esc($leave['attachment_name'] ?? 'Lihat lampiran') ?></a>
-                            </span>
-                        </div>
-                    <?php endif; ?>
+                    <?= view('leaves/_attachment_preview', ['leave' => $leave]) ?>
                 </div>
             </div>
 

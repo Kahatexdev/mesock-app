@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'cuti-static-v3';
+const STATIC_CACHE = 'cuti-static-v4';
 const BASE_URL = new URL('./', self.location).href;
 const OFFLINE_URL = new URL('./offline.html', self.location).href;
 

@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\CurrentEmployee;
 use App\Libraries\LeaveCalculator;
 use App\Libraries\LeaveWorkflow;
 use App\Models\EmployeeModel;
@@ -19,7 +20,52 @@ class PersetujuanController extends BaseController
         ]);
     }
 
+    public function pwaIndex()
+    {
+        return view('pwa/approvals/index', [
+            'title'    => 'Persetujuan Cuti',
+            'employee' => (new CurrentEmployee())->get(),
+            'leaves'   => (new LeaveRequestModel())->getPendingWithDetails(),
+        ]);
+    }
+
     public function detail(int $id)
+    {
+        return view('approvals/detail', $this->buildDetailData($id));
+    }
+
+    public function pwaDetail(int $id)
+    {
+        $data             = $this->buildDetailData($id);
+        $data['employee'] = (new CurrentEmployee())->get();
+
+        return view('pwa/approvals/detail', $data);
+    }
+
+    public function approve(int $id)
+    {
+        return $this->handleDecision($id, 'approved', '/persetujuan/cuti');
+    }
+
+    public function pwaApprove(int $id)
+    {
+        return $this->handleDecision($id, 'approved', '/cuti/persetujuan');
+    }
+
+    public function reject(int $id)
+    {
+        return $this->handleDecision($id, 'rejected', '/persetujuan/cuti');
+    }
+
+    public function pwaReject(int $id)
+    {
+        return $this->handleDecision($id, 'rejected', '/cuti/persetujuan');
+    }
+
+    /**
+     * Susun data detail pengajuan cuti beserta ringkasan kuota, log, dan konflik tim.
+     */
+    private function buildDetailData(int $id): array
     {
         $leaveModel = new LeaveRequestModel();
         $leave      = $leaveModel->findWithDetails($id);
@@ -36,10 +82,10 @@ class PersetujuanController extends BaseController
             $sizes      = (new EmployeeModel())->countActiveByTeam();
             $teamSize   = (int) ($sizes[$leave['team_id'] ?? 0] ?? 0);
             $conflicts  = $leaveModel->getConflicts($leave, $teamSize);
-            $hasWarning = (bool) array_filter($conflicts, static fn($c) => $c['over_limit'] || $c['all_off']);
+            $hasWarning = (bool) array_filter($conflicts, static fn ($c) => $c['over_limit'] || $c['all_off']);
         }
 
-        return view('approvals/detail', [
+        return [
             'title'      => 'Detail Persetujuan Cuti',
             'leave'      => $leave,
             'quota'      => (new LeaveCalculator())->summary((int) $leave['employee_id'], null, (string) $leave['start_date']),
@@ -47,34 +93,26 @@ class PersetujuanController extends BaseController
             'conflicts'  => $conflicts,
             'teamSize'   => $teamSize,
             'hasWarning' => $hasWarning,
-        ]);
+        ];
     }
 
-    public function approve(int $id)
+    private function handleDecision(int $id, string $decision, string $redirectTo)
     {
-        $note = trim((string) $this->request->getPost('approval_note'));
+        $note     = trim((string) $this->request->getPost('approval_note'));
+        $workflow = new LeaveWorkflow();
 
         try {
-            (new LeaveWorkflow())->approve($id, auth()->id(), $note !== '' ? $note : null);
-            session()->setFlashdata('success', 'Pengajuan cuti disetujui.');
+            if ($decision === 'approved') {
+                $workflow->approve($id, auth()->id(), $note !== '' ? $note : null);
+                session()->setFlashdata('success', 'Pengajuan cuti disetujui.');
+            } else {
+                $workflow->reject($id, auth()->id(), $note);
+                session()->setFlashdata('success', 'Pengajuan cuti ditolak.');
+            }
         } catch (\Throwable $e) {
             session()->setFlashdata('error', $e->getMessage());
         }
 
-        return redirect()->to('/persetujuan/cuti');
-    }
-
-    public function reject(int $id)
-    {
-        $note = trim((string) $this->request->getPost('approval_note'));
-
-        try {
-            (new LeaveWorkflow())->reject($id, auth()->id(), $note);
-            session()->setFlashdata('success', 'Pengajuan cuti ditolak.');
-        } catch (\Throwable $e) {
-            session()->setFlashdata('error', $e->getMessage());
-        }
-
-        return redirect()->to('/persetujuan/cuti');
+        return redirect()->to($redirectTo);
     }
 }

@@ -508,6 +508,22 @@
     outline-offset: -2px;
 }
 
+.cuti-admin .cuti-attachment-link {
+    display: inline-block;
+    max-width: 100%;
+}
+
+.cuti-admin .cuti-attachment-preview {
+    display: block;
+    max-width: 100%;
+    max-height: 220px;
+    margin-left: auto;
+    border: 1px solid var(--cuti-line);
+    border-radius: 8px;
+    background: #F7F8FA;
+    object-fit: contain;
+}
+
 .cuti-admin .cal-summary {
     padding: 0 3px 3px;
 }

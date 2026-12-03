@@ -19,13 +19,18 @@
             <h1 class="cuti-page-title">Persetujuan Cuti</h1>
             <p class="cuti-page-sub"><?= count($leaves) ?> pengajuan menunggu keputusan staff.</p>
         </div>
-        <a href="<?= site_url('cuti/notifikasi') ?>" class="cuti-btn-outline">
-            <i class="ni ni-bell-55" aria-hidden="true"></i> Notifikasi
-            <?php $unreadNotifications = (new \App\Models\LeaveNotificationModel())->unreadCount((int) auth()->id()); ?>
-            <?php if ($unreadNotifications > 0) : ?>
-                <span class="cuti-stamp is-pending"><?= (int) $unreadNotifications ?> baru</span>
-            <?php endif; ?>
-        </a>
+        <div class="cuti-actions">
+            <a href="<?= site_url('cuti/persetujuan') ?>" class="cuti-btn-outline">
+                <i class="ni ni-mobile-button" aria-hidden="true"></i> Versi PWA
+            </a>
+            <a href="<?= site_url('cuti/notifikasi') ?>" class="cuti-btn-outline">
+                <i class="ni ni-bell-55" aria-hidden="true"></i> Notifikasi
+                <?php $unreadNotifications = (new \App\Models\LeaveNotificationModel())->unreadCount((int) auth()->id()); ?>
+                <?php if ($unreadNotifications > 0) : ?>
+                    <span class="cuti-stamp is-pending"><?= (int) $unreadNotifications ?> baru</span>
+                <?php endif; ?>
+            </a>
+        </div>
     </div>
 
     <?php if (empty($leaves)) : ?>

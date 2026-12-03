@@ -188,4 +188,21 @@ class HrsAttendanceLetterModel extends Model
 
         return $rows;
     }
+
+    /**
+     * Ambil seluruh riwayat surat ketidakhadiran HRIS untuk satu NIK (evidence absensi karyawan).
+     */
+    public function getForEmployeeHistory(string $nik, int $limit = 200): array
+    {
+        $nik = trim($nik);
+
+        if ($nik === '') {
+            return [];
+        }
+
+        return $this->where('nik', $nik)
+            ->orderBy('date_from', 'DESC')
+            ->orderBy('hrs_letter_id', 'DESC')
+            ->findAll($limit);
+    }
 }

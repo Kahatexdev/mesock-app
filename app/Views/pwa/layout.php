@@ -3,8 +3,11 @@ $path    = trim(current_url(true)->getPath(), '/');
 $isHome  = $path === 'cuti' || $path === 'cuti/';
 $isForm  = str_starts_with($path, 'cuti/ajukan');
 $isHist  = str_starts_with($path, 'cuti/riwayat');
+$isAppr  = str_starts_with($path, 'cuti/persetujuan');
 $isMe    = str_starts_with($path, 'cuti/profil');
 $isNotif = str_starts_with($path, 'cuti/notifikasi');
+$isStaff = auth()->loggedIn() && auth()->user()?->inGroup('staff');
+$pendingApprovals = $isStaff ? (new \App\Models\LeaveRequestModel())->countPending() : 0;
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -64,7 +67,7 @@ $isNotif = str_starts_with($path, 'cuti/notifikasi');
     <?= $this->renderSection('content') ?>
 </main>
 
-<nav class="pwa-bottom-nav" aria-label="Navigasi utama">
+<nav class="pwa-bottom-nav <?= $isStaff ? 'has-staff' : '' ?>" aria-label="Navigasi utama">
     <a class="pwa-nav-link <?= $isHome ? 'active' : '' ?>" href="<?= site_url('cuti') ?>" <?= $isHome ? 'aria-current="page"' : '' ?>>
         <i class="ni ni-tv-2" aria-hidden="true"></i>
         <span>Beranda</span>
@@ -77,6 +80,15 @@ $isNotif = str_starts_with($path, 'cuti/notifikasi');
         <i class="ni ni-bullet-list-67" aria-hidden="true"></i>
         <span>Riwayat</span>
     </a>
+    <?php if ($isStaff) : ?>
+        <a class="pwa-nav-link <?= $isAppr ? 'active' : '' ?>" href="<?= site_url('cuti/persetujuan') ?>" <?= $isAppr ? 'aria-current="page"' : '' ?>>
+            <i class="ni ni-check-bold" aria-hidden="true"></i>
+            <?php if ($pendingApprovals > 0) : ?>
+                <span class="pwa-nav-badge"><?= (int) $pendingApprovals ?></span>
+            <?php endif; ?>
+            <span>Setujui</span>
+        </a>
+    <?php endif; ?>
     <a class="pwa-nav-link <?= $isMe ? 'active' : '' ?>" href="<?= site_url('cuti/profil') ?>" <?= $isMe ? 'aria-current="page"' : '' ?>>
         <i class="ni ni-single-02" aria-hidden="true"></i>
         <span>Profil</span>

@@ -30,7 +30,15 @@
 
                     <div class="pwa-notif-actions">
                         <?php if (! empty($item['leave_request_id'])) : ?>
-                            <a href="<?= site_url('cuti/riwayat/' . (int) $item['leave_request_id']) ?>" class="pwa-link-button">Lihat detail</a>
+                            <?php
+                            $user      = auth()->user();
+                            $isStaff   = $user !== null && $user->inGroup('staff');
+                            $notifType = (string) ($item['type'] ?? '');
+                            $detailUrl = ($isStaff && $notifType === 'submitted')
+                                ? site_url('cuti/persetujuan/' . (int) $item['leave_request_id'])
+                                : site_url('cuti/riwayat/' . (int) $item['leave_request_id']);
+                            ?>
+                            <a href="<?= $detailUrl ?>" class="pwa-link-button">Lihat detail</a>
                         <?php endif; ?>
                         <?php if (! (int) $item['is_read']) : ?>
                             <form action="<?= site_url('cuti/notifikasi/' . $item['id'] . '/baca') ?>" method="post" class="mb-0" data-submit-once>
