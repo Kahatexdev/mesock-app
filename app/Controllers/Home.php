@@ -10,6 +10,6 @@ class Home extends BaseController
             return redirect()->to('/dashboard');
         }
 
-        return redirect()->to('/login');
+        return redirect()->to('/cuti/masuk');
     }
 }
