@@ -10,8 +10,6 @@ class Home extends BaseController
             return redirect()->to('/dashboard');
         }
 
-        $host = strtolower($this->request->getUri()->getHost());
-
-        return redirect()->to($host === 'cuti.ruangrp.site' ? '/cuti/masuk' : '/login');
+        return redirect()->to('/cuti/masuk');
     }
 }

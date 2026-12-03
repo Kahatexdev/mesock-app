@@ -34,6 +34,7 @@
     <div class="text-center">
         <button type="submit" class="btn bg-gradient-primary w-100 my-2 mb-2">Masuk</button>
     </div>
+    <p class="text-center mb-0"><a href="<?= site_url('cuti/masuk') ?>" class="">Pengajuan Cuti Klik Disini</a></p>
 
     <?php if (setting('Auth.allowRegistration')) : ?>
         <p class="mt-4 text-sm text-center">
