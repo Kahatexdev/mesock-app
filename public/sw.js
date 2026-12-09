@@ -1,6 +1,7 @@
-const STATIC_CACHE = 'cuti-static-v4';
+const STATIC_CACHE = 'cuti-static-v6';
 const BASE_URL = new URL('./', self.location).href;
 const OFFLINE_URL = new URL('./offline.html', self.location).href;
+const ICON_URL = new URL('./assets/img/pwa/icon-192.png', self.location).href;
 
 const PRECACHE = [
     OFFLINE_URL,
@@ -86,4 +87,62 @@ self.addEventListener('fetch', (event) => {
             })
         );
     }
+});
+
+self.addEventListener('push', (event) => {
+    var payload = {};
+
+    if (event.data) {
+        try {
+            payload = event.data.json() || {};
+        } catch (err) {
+            payload = { body: event.data.text() };
+        }
+    }
+
+    var title = typeof payload.title === 'string' && payload.title ? payload.title : 'ME Socks Cuti';
+    var options = {
+        body: typeof payload.body === 'string' ? payload.body : '',
+        icon: ICON_URL,
+        badge: ICON_URL,
+        tag: typeof payload.tag === 'string' && payload.tag ? payload.tag : 'cuti-notif',
+        data: {
+            url: typeof payload.url === 'string' && payload.url ? payload.url : new URL('./cuti/notifikasi', BASE_URL).href,
+        },
+    };
+
+    event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+
+    var rawUrl = event.notification.data && event.notification.data.url ? event.notification.data.url : './cuti/notifikasi';
+    var targetUrl;
+
+    try {
+        var parsed = new URL(rawUrl, BASE_URL);
+        targetUrl = parsed.origin === self.location.origin ? parsed.href : new URL('./cuti/notifikasi', BASE_URL).href;
+    } catch (err) {
+        targetUrl = new URL('./cuti/notifikasi', BASE_URL).href;
+    }
+
+    event.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+            for (var i = 0; i < clientList.length; i++) {
+                var client = clientList[i];
+                if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+                    if ('navigate' in client) {
+                        return client.navigate(targetUrl).then((navigated) => (navigated || client).focus());
+                    }
+
+                    return client.focus();
+                }
+            }
+
+            if (self.clients.openWindow) {
+                return self.clients.openWindow(targetUrl);
+            }
+        })
+    );
 });

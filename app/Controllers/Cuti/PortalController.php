@@ -102,15 +102,16 @@ class PortalController extends BaseController
     public function profile()
     {
         $employee = (new CurrentEmployee())->get();
+        $isStaff  = auth()->user() !== null && auth()->user()->inGroup('staff');
 
-        if ($employee === null) {
+        if ($employee === null && ! $isStaff) {
             return redirect()->to('/cuti/masuk')->with('error', 'Data karyawan tidak ditemukan. Silakan masuk ulang.');
         }
 
         return view('pwa/profile', [
             'title'    => 'Profil',
             'employee' => $employee,
-            'quota'    => (new LeaveCalculator())->summaryForEmployee($employee),
+            'quota'    => $employee !== null ? (new LeaveCalculator())->summaryForEmployee($employee) : null,
         ]);
     }
 

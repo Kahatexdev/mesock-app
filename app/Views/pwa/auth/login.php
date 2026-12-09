@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="<?= base_url('assets/css/nucleo-icons.css') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/css/pwa.css') ?>">
 </head>
-<body class="pwa-app pwa-login-body" data-sw-url="<?= base_url('sw.js') ?>" data-sw-scope="<?= rtrim(site_url('cuti'), '/') ?>">
+<body class="pwa-app pwa-login-body" data-sw-url="<?= base_url('sw.js') ?>?v=<?= @filemtime(FCPATH . 'sw.js') ?: '1' ?>" data-sw-scope="<?= rtrim(site_url('cuti'), '/') ?>">
 
 <div id="offline-banner" class="pwa-offline d-none" role="status" aria-live="polite">
     Kamu sedang offline. Sambungkan internet untuk masuk.
@@ -63,6 +63,6 @@
     </div>
 </main>
 
-<script src="<?= base_url('assets/js/pwa.js') ?>"></script>
+<script src="<?= base_url('assets/js/pwa.js') ?>?v=<?= @filemtime(FCPATH . 'assets/js/pwa.js') ?: '1' ?>"></script>
 </body>
 </html>

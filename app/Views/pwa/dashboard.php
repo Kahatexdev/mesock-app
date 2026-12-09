@@ -56,6 +56,14 @@ $isCritical = $remaining <= 1;
 
 <a class="pwa-cta" href="<?= site_url('cuti/ajukan') ?>">Ajukan cuti</a>
 
+<a class="pwa-quick-module" href="<?= site_url('audit-mc') ?>">
+    <span class="pwa-quick-module-main">
+        <strong>Audit Checklist MC</strong>
+        <span>Catat pengecekan mesin knitting &amp; unduh Excel</span>
+    </span>
+    <span class="pwa-quick-module-arrow" aria-hidden="true">&rarr;</span>
+</a>
+
 <div class="pwa-section-title">
     Riwayat terakhir
     <a href="<?= site_url('cuti/riwayat') ?>">Lihat semua</a>

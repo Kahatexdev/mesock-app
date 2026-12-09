@@ -28,6 +28,8 @@ $routes->group('', ['filter' => 'session'], static function ($routes) {
         $routes->get('notifikasi', 'Cuti\PortalController::notifications');
         $routes->post('notifikasi/(:num)/baca', 'Cuti\PortalController::readNotification/$1', ['filter' => 'csrf']);
         $routes->post('notifikasi/baca-semua', 'Cuti\PortalController::readAllNotifications', ['filter' => 'csrf']);
+        $routes->post('push/subscribe', 'Cuti\PushController::subscribe', ['filter' => 'csrf']);
+        $routes->post('push/unsubscribe', 'Cuti\PushController::unsubscribe', ['filter' => 'csrf']);
         $routes->group('persetujuan', ['filter' => 'staffaccess'], static function ($routes) {
             $routes->get('/', 'PersetujuanController::pwaIndex');
             $routes->get('(:num)', 'PersetujuanController::pwaDetail/$1');
@@ -35,6 +37,30 @@ $routes->group('', ['filter' => 'session'], static function ($routes) {
             $routes->post('(:num)/tolak', 'PersetujuanController::pwaReject/$1', ['filter' => 'csrf']);
         });
         $routes->post('keluar', 'Cuti\AuthController::logout', ['filter' => 'csrf']);
+    });
+
+    $routes->group('audit-mc', ['namespace' => 'App\Controllers\AuditMc'], static function ($routes) {
+        $routes->get('/', 'AuditController::index');
+        $routes->post('buka', 'AuditController::openSession', ['filter' => 'csrf']);
+        $routes->get('sesi/(:num)', 'AuditController::session/$1');
+        $routes->post('sesi/(:num)/catatan', 'AuditController::saveNotes/$1', ['filter' => 'csrf']);
+        $routes->post('sesi/(:num)/submit', 'AuditController::submit/$1', ['filter' => 'csrf']);
+        $routes->get('sesi/(:num)/mesin', 'AuditController::machineForm/$1');
+        $routes->post('sesi/(:num)/mesin/simpan', 'AuditController::saveMachine/$1', ['filter' => 'csrf']);
+        $routes->get('sesi/(:num)/mesin/(:num)', 'AuditController::machineForm/$1/$2');
+        $routes->post('sesi/(:num)/mesin/(:num)/update', 'AuditController::updateMachine/$1/$2', ['filter' => 'csrf']);
+        $routes->post('sesi/(:num)/mesin/(:num)/hapus', 'AuditController::deleteMachine/$1/$2', ['filter' => 'csrf']);
+        $routes->get('riwayat', 'AuditController::history');
+        $routes->get('sesi/(:num)/export', 'AuditController::exportSession/$1');
+        $routes->get('export', 'AuditController::exportDate');
+
+        $routes->group('admin', ['filter' => 'auditadmin'], static function ($routes) {
+            $routes->get('/', 'AdminAuditController::index');
+            $routes->post('sesi/(:num)/reopen', 'AdminAuditController::reopen/$1', ['filter' => 'csrf']);
+            $routes->get('config', 'AdminAuditController::config');
+            $routes->post('items/store', 'AdminAuditController::storeItem', ['filter' => 'csrf']);
+            $routes->post('config/save', 'AdminAuditController::saveAreaConfig', ['filter' => 'csrf']);
+        });
     });
 
     $routes->group('persetujuan/cuti', ['filter' => ['session', 'staffaccess']], static function ($routes) {

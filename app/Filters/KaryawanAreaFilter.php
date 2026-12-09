@@ -20,8 +20,11 @@ class KaryawanAreaFilter implements FilterInterface
             return;
         }
 
-        // Staff/admin yang juga punya grup karyawan tetap boleh masuk area internal.
-        if ($user->inGroup('staff', 'admin', 'superadmin', 'developer')) {
+        // Staff/admin atau anggota tim IE (super team) yang juga punya grup karyawan tetap boleh masuk area internal.
+        if (
+            $user->inGroup('staff', 'admin', 'superadmin', 'developer')
+            || (function_exists('is_super_team') && is_super_team())
+        ) {
             return;
         }
 
@@ -40,6 +43,8 @@ class KaryawanAreaFilter implements FilterInterface
 
         $allowed = $path === 'cuti'
             || str_starts_with($path, 'cuti/')
+            || $path === 'audit-mc'
+            || (str_starts_with($path, 'audit-mc/') && ! str_starts_with($path, 'audit-mc/admin'))
             || $path === 'logout'
             || $path === 'manifest.webmanifest'
             || $path === 'sw.js'

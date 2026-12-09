@@ -12,6 +12,7 @@ use CodeIgniter\Filters\InvalidChars;
 use CodeIgniter\Filters\PageCache;
 use CodeIgniter\Filters\PerformanceMetrics;
 use CodeIgniter\Filters\SecureHeaders;
+use App\Filters\AuditAdminAccessFilter;
 use App\Filters\KaryawanAreaFilter;
 use App\Filters\StaffAccessFilter;
 use App\Filters\TeamAccessFilter;
@@ -40,6 +41,7 @@ class Filters extends BaseFilters
         'teamaccess'    => TeamAccessFilter::class, // baru
         'karyawanarea'  => KaryawanAreaFilter::class,
         'staffaccess'   => StaffAccessFilter::class,
+        'auditadmin'    => AuditAdminAccessFilter::class,
     ];
 
     /**
