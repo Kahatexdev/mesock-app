@@ -1,6 +1,7 @@
 <?php
 
 use App\Database\Migrations\CreateAuditKnittingTables;
+use App\Database\Migrations\CreateAuditMachineAttachmentsTable;
 use App\Database\Seeds\AuditKnittingSeeder;
 use App\Libraries\AuditExcelExporter;
 use App\Libraries\AuditSessionService;
@@ -18,6 +19,8 @@ final class AuditExcelExporterTest extends CIUnitTestCase
     private AuditSessionModel $sessionModel;
     private AreaChecklistConfigModel $configModel;
     private ChecklistItemModel $itemModel;
+    /** @var list<string> */
+    private array $cleanupFiles = [];
 
     protected function setUp(): void
     {
@@ -41,7 +44,9 @@ final class AuditExcelExporterTest extends CIUnitTestCase
         $this->forge->createTable('areas', true);
 
         require_once APPPATH . 'Database/Migrations/2026-12-09-000001_CreateAuditKnittingTables.php';
+        require_once APPPATH . 'Database/Migrations/2026-12-09-000002_CreateAuditMachineAttachmentsTable.php';
         (new CreateAuditKnittingTables())->up();
+        (new CreateAuditMachineAttachmentsTable())->up();
         (new AuditKnittingSeeder(new \Config\Database(), $db))->run();
 
         $this->sessionModel = new AuditSessionModel();
@@ -51,7 +56,15 @@ final class AuditExcelExporterTest extends CIUnitTestCase
 
     protected function tearDown(): void
     {
+        foreach ($this->cleanupFiles as $file) {
+            if (is_file($file)) {
+                @unlink($file);
+            }
+        }
+        $this->cleanupFiles = [];
+
         foreach ([
+            'audit_machine_attachments',
             'audit_entry_results',
             'audit_machine_entries',
             'area_checklist_configs',
@@ -334,6 +347,116 @@ final class AuditExcelExporterTest extends CIUnitTestCase
         $firstSheet = $loadedDup->getSheet(0);
         $this->assertSame('No Mc', $firstSheet->getCell('A3')->getValue());
         $this->assertSame('Note :', $firstSheet->getCell('A6')->getValue());
+    }
+
+    public function testExportsPhotoEvidenceSheetPerAreaAndDateWithEmbeddedImagesAndPdfLabel(): void
+    {
+        $s1  = $this->sessionModel->findOrCreateDraft('KK1A', '2026-12-09', 10, 'Auditor A');
+        $s2  = $this->sessionModel->findOrCreateDraft('KK7', '2026-12-09', 10, 'Auditor B');
+        $sid = (int) $s1['id'];
+
+        $uploadDir = WRITEPATH . 'uploads/audit-mc/' . $sid;
+        if (! is_dir($uploadDir)) {
+            mkdir($uploadDir, 0775, true);
+        }
+
+        $relPng  = "audit-mc/{$sid}/exp_png_" . uniqid() . '.png';
+        $relWebp = "audit-mc/{$sid}/exp_webp_" . uniqid() . '.webp';
+        $relPdf  = "audit-mc/{$sid}/exp_pdf_" . uniqid() . '.pdf';
+        $relPng2 = "audit-mc/{$sid}/exp_png2_" . uniqid() . '.png';
+
+        $absPng  = WRITEPATH . 'uploads/' . $relPng;
+        $absWebp = WRITEPATH . 'uploads/' . $relWebp;
+        $absPdf  = WRITEPATH . 'uploads/' . $relPdf;
+        $absPng2 = WRITEPATH . 'uploads/' . $relPng2;
+
+        $img = imagecreatetruecolor(24, 24);
+        $red = imagecolorallocate($img, 200, 30, 30);
+        imagefill($img, 0, 0, $red);
+        imagepng($img, $absPng);
+        imagewebp($img, $absWebp);
+        imagepng($img, $absPng2);
+        file_put_contents($absPdf, "%PDF-1.4\n%Test");
+        $this->cleanupFiles = [$absPng, $absWebp, $absPdf, $absPng2];
+
+        AuditSessionService::saveMachineEntry($sid, [
+            'machine_no'     => '1',
+            'machine_status' => 'RUNNING',
+            'needle'         => '168',
+            'machine_type'   => 'PLAIN',
+            'keterangan'     => 'Bukti lengkap',
+            'results'        => $this->buildAllRequiredResults('KK1A'),
+        ], 10, null, [
+            ['file_path' => $relPng, 'original_name' => 'foto1.png', 'mime_type' => 'image/png', 'file_size' => filesize($absPng)],
+            ['file_path' => $relWebp, 'original_name' => 'foto2.webp', 'mime_type' => 'image/webp', 'file_size' => filesize($absWebp)],
+            ['file_path' => $relPdf, 'original_name' => 'laporan.pdf', 'mime_type' => 'application/pdf', 'file_size' => filesize($absPdf)],
+        ], [], true);
+
+        AuditSessionService::saveMachineEntry($sid, [
+            'machine_no'     => '5',
+            'machine_status' => 'CO',
+            'needle'         => '144',
+            'machine_type'   => '',
+            'keterangan'     => 'Sedang CO',
+            'results'        => [],
+        ], 10, null, [
+            ['file_path' => $relPng2, 'original_name' => 'co.png', 'mime_type' => 'image/png', 'file_size' => filesize($absPng2)],
+        ], [], true);
+
+        // KK7 tanpa lampiran tidak menghasilkan sheet Foto KK7
+        AuditSessionService::saveMachineEntry((int) $s2['id'], [
+            'machine_no'     => '2',
+            'machine_status' => 'STOP',
+            'needle'         => '',
+            'machine_type'   => '',
+            'results'        => [],
+        ], 10);
+
+        $workbook = AuditExcelExporter::buildSpreadsheetForSessions([
+            $this->sessionModel->find($sid),
+            $this->sessionModel->find((int) $s2['id']),
+        ]);
+        $binary = AuditExcelExporter::toBinaryString($workbook);
+
+        $tmpXlsx = tempnam(sys_get_temp_dir(), 'audit_photo_xlsx_');
+        file_put_contents($tmpXlsx, $binary);
+        try {
+            $loaded = IOFactory::load($tmpXlsx);
+        } finally {
+            @unlink($tmpXlsx);
+        }
+
+        $this->assertSame(['KK1A', 'Foto KK1A 9 Des 26', 'KK7'], $loaded->getSheetNames());
+
+        $photoSheet = $loaded->getSheetByName('Foto KK1A 9 Des 26');
+        $this->assertNotNull($photoSheet);
+        $this->assertSame('BUKTI FOTO / LAMPIRAN AUDIT KNITTING', $photoSheet->getCell('A1')->getValue());
+        $this->assertSame('Area : KK1A', $photoSheet->getCell('A2')->getValue());
+        $this->assertSame('Tanggal : 9 Desember 2026', $photoSheet->getCell('H2')->getValue());
+
+        $this->assertSame('No Mc', $photoSheet->getCell('A3')->getValue());
+        $this->assertSame('Jarum', $photoSheet->getCell('B3')->getValue());
+        $this->assertSame('Jenis', $photoSheet->getCell('C3')->getValue());
+        $this->assertSame('Status', $photoSheet->getCell('D3')->getValue());
+        $this->assertSame('Keterangan', $photoSheet->getCell('E3')->getValue());
+        $this->assertSame('Lampiran 1', $photoSheet->getCell('F3')->getValue());
+        $this->assertSame('Lampiran 3', $photoSheet->getCell('H3')->getValue());
+
+        $this->assertSame('1', $photoSheet->getCell('A4')->getValue());
+        $this->assertSame(DataType::TYPE_STRING, $photoSheet->getCell('A4')->getDataType());
+        $this->assertSame(168, $photoSheet->getCell('B4')->getValue());
+        $this->assertSame('PLAIN', $photoSheet->getCell('C4')->getValue());
+        $this->assertSame('RUNNING', $photoSheet->getCell('D4')->getValue());
+        $this->assertSame('Bukti lengkap', $photoSheet->getCell('E4')->getValue());
+        $this->assertStringStartsWith('[PDF] laporan.pdf', (string) $photoSheet->getCell('H4')->getValue());
+
+        $this->assertSame('5 (CO)', $photoSheet->getCell('A5')->getValue());
+        $this->assertSame(144, $photoSheet->getCell('B5')->getValue());
+        $this->assertSame('', (string) $photoSheet->getCell('C5')->getValue());
+        $this->assertSame('CO', $photoSheet->getCell('D5')->getValue());
+
+        // 2 gambar mesin 1 (PNG + WEBP) + 1 gambar mesin 5 (PNG) = 3 drawing tertanam
+        $this->assertCount(3, $photoSheet->getDrawingCollection());
     }
 
     /**
