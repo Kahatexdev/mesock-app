@@ -40,6 +40,8 @@ class KaryawanAreaFilter implements FilterInterface
 
         $allowed = $path === 'cuti'
             || str_starts_with($path, 'cuti/')
+            || $path === 'audit-mc'
+            || (str_starts_with($path, 'audit-mc/') && ! str_starts_with($path, 'audit-mc/admin'))
             || $path === 'logout'
             || $path === 'manifest.webmanifest'
             || $path === 'sw.js'
