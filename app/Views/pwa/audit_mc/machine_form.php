@@ -252,11 +252,11 @@ $formAction = $isEdit
 
     <div class="pwa-card" id="attachmentCard">
         <div class="pwa-card-head">
-            <h2>Lampiran Foto / File <span class="pwa-req-pill is-required">Min 1 &middot; Maks 3</span></h2>
+            <h2>Lampiran Foto / File <span class="pwa-req-pill">Opsional &middot; Maks 3</span></h2>
             <span class="pwa-att-counter" id="attCountBadge" aria-live="polite">0 / 3</span>
         </div>
         <p class="form-text mt-0 mb-2">
-            Wajib melampirkan 1&ndash;3 foto atau dokumen pendukung (JPG, PNG, WEBP, GIF, PDF &middot; maks 5 MB/file).
+            Opsional, maksimal 3 foto atau dokumen pendukung (JPG, PNG, WEBP, GIF, PDF &middot; maks 5 MB/file).
         </p>
 
         <?php if (! empty($attachments)) : ?>
@@ -616,14 +616,6 @@ $formAction = $isEdit
     if (formEl) {
         formEl.addEventListener('submit', function (ev) {
             var total = countKeptExisting() + queuedFiles.length;
-            if (total < 1) {
-                ev.preventDefault();
-                showAttAlert('Minimal 1 foto atau file lampiran wajib diunggah sebelum menyimpan.');
-                if (btnTakePhoto && !btnTakePhoto.disabled) {
-                    btnTakePhoto.focus();
-                }
-                return;
-            }
             if (total > MAX_ATT) {
                 ev.preventDefault();
                 showAttAlert('Maksimal ' + MAX_ATT + ' lampiran per mesin.');
