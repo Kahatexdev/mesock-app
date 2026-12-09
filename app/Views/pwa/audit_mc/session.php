@@ -3,9 +3,10 @@
 <?= $this->section('content') ?>
 
 <?php
-$session      = $session ?? [];
-$entries      = $entries ?? [];
-$stats        = $stats ?? ['machine_count' => 0, 'running_count' => 0, 'co_count' => 0, 'stop_count' => 0, 'finding_count' => 0];
+$session            = $session ?? [];
+$entries            = $entries ?? [];
+$attachmentsByEntry = $attachmentsByEntry ?? [];
+$stats              = $stats ?? ['machine_count' => 0, 'running_count' => 0, 'co_count' => 0, 'stop_count' => 0, 'finding_count' => 0];
 $entryDetails = $entryDetails ?? [];
 $status       = strtoupper((string) ($session['status'] ?? 'DRAFT'));
 $isDraft      = $status === 'DRAFT';
@@ -114,6 +115,28 @@ $sessionId    = (int) ($session['id'] ?? 0);
 
                 <?php if (! empty($entry['keterangan'])) : ?>
                     <div class="pwa-muted mt-1">Ket: <?= esc($entry['keterangan']) ?></div>
+                <?php endif; ?>
+
+                <?php $entryAtts = $attachmentsByEntry[$eid] ?? []; ?>
+                <?php if ($entryAtts !== []) : ?>
+                    <div class="pwa-session-att-strip mt-2">
+                        <span class="pwa-muted d-block mb-1">Lampiran (<?= count($entryAtts) ?>):</span>
+                        <div class="pwa-session-att-thumbs">
+                            <?php foreach ($entryAtts as $att) : ?>
+                                <?php
+                                $attUrl = site_url('audit-mc/lampiran/' . (int) $att['id']);
+                                $isImg  = str_starts_with(strtolower((string) ($att['mime_type'] ?? '')), 'image/');
+                                ?>
+                                <a href="<?= $attUrl ?>" target="_blank" rel="noopener" class="pwa-session-att-link" title="<?= esc($att['original_name'] ?? 'Lampiran') ?>">
+                                    <?php if ($isImg) : ?>
+                                        <img src="<?= $attUrl ?>" alt="<?= esc($att['original_name'] ?? 'Foto mesin') ?>" class="pwa-session-att-img" loading="lazy">
+                                    <?php else : ?>
+                                        <span class="pwa-session-att-pdf">PDF: <?= esc($att['original_name'] ?? 'Dokumen') ?></span>
+                                    <?php endif; ?>
+                                </a>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
                 <?php endif; ?>
 
                 <?php if ($isDraft) : ?>

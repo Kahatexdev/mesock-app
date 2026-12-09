@@ -1679,3 +1679,203 @@ body.pwa-app {
     flex: 0 0 auto;
     min-height: 48px;
 }
+
+/* Lampiran Foto / File Audit MC */
+
+.pwa-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.pwa-card-head h2 {
+    margin: 0;
+}
+
+.pwa-att-counter {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
+    padding: 2px 10px;
+    border: 1px solid var(--pwa-control-border);
+    border-radius: 999px;
+    background: var(--pwa-paper);
+    color: var(--pwa-ink);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.pwa-att-counter.is-invalid {
+    border-color: var(--pwa-danger);
+    color: var(--pwa-danger);
+}
+
+.pwa-att-section-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--pwa-muted);
+    margin-bottom: 6px;
+}
+
+.pwa-att-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.pwa-att-trigger {
+    min-height: 44px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.pwa-att-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pwa-att-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    border: 1px solid var(--pwa-control-border);
+    border-radius: 10px;
+    background: var(--pwa-paper);
+}
+
+.pwa-att-item.is-marked-delete {
+    opacity: 0.65;
+    border-color: var(--pwa-danger);
+    background: #FDF2F2;
+}
+
+.pwa-att-preview-link {
+    flex: 0 0 auto;
+    display: inline-flex;
+    border-radius: 8px;
+}
+
+.pwa-att-thumb {
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--pwa-line);
+    flex: 0 0 auto;
+}
+
+.pwa-att-file-badge {
+    width: 56px;
+    height: 56px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    border: 1px solid var(--pwa-danger);
+    background: #FDF2F2;
+    color: var(--pwa-danger);
+    font-size: 12px;
+    font-weight: 800;
+    flex: 0 0 auto;
+}
+
+.pwa-att-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.pwa-att-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--pwa-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pwa-att-remove {
+    flex: 0 0 auto;
+    min-height: 44px;
+    min-width: 64px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.pwa-att-delete-toggle {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 68px;
+    padding: 0 10px;
+    margin: 0;
+    border: 1px solid var(--pwa-danger);
+    border-radius: 8px;
+    color: var(--pwa-danger);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+}
+
+.pwa-att-delete-toggle:has(input:focus-visible) {
+    outline: 2px solid var(--pwa-ink);
+    outline-offset: 2px;
+}
+
+.pwa-att-delete-toggle input[type="checkbox"] {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+}
+
+.pwa-att-item.is-marked-delete .pwa-att-delete-toggle {
+    background: var(--pwa-danger);
+    color: #FFFFFF;
+}
+
+.pwa-session-att-thumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.pwa-session-att-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    border-radius: 8px;
+    text-decoration: none;
+}
+
+.pwa-session-att-img {
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--pwa-control-border);
+}
+
+.pwa-session-att-pdf {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 6px 10px;
+    border: 1px solid var(--pwa-control-border);
+    border-radius: 8px;
+    color: var(--pwa-ink);
+    background: var(--pwa-paper);
+    font-size: 12px;
+    font-weight: 600;
+}

@@ -8,9 +8,11 @@ use App\Libraries\AuditSessionService;
 use App\Libraries\CurrentEmployee;
 use App\Models\AreaChecklistConfigModel;
 use App\Models\AuditEntryResultModel;
+use App\Models\AuditMachineAttachmentModel;
 use App\Models\AuditMachineEntryModel;
 use App\Models\AuditSessionModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
+use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class AuditController extends BaseController
@@ -55,22 +57,26 @@ class AuditController extends BaseController
 
     public function session(int $id): string
     {
-        $session = $this->requireSession($id);
-        $columns = AuditSessionService::resolveColumnsForSession($session);
-        $entries = (new AuditMachineEntryModel())->getOrderedForSession($id);
-        $results = (new AuditEntryResultModel())->getMapForSession($id);
+        $session          = $this->requireSession($id);
+        $columns          = AuditSessionService::resolveColumnsForSession($session);
+        $entries          = (new AuditMachineEntryModel())->getOrderedForSession($id);
+        $results          = (new AuditEntryResultModel())->getMapForSession($id);
+        $attachmentsMap   = db_connect()->tableExists('audit_machine_attachments')
+            ? (new AuditMachineAttachmentModel())->getGroupedForSession($id)
+            : [];
 
         $stats = $this->summarizeSessionEntries($entries, $results, $columns);
 
         return view('pwa/audit_mc/session', [
-            'title'        => 'Sesi ' . $session['area_code'],
-            'employee'     => (new CurrentEmployee())->get(),
-            'session'      => $session,
-            'columns'      => $columns,
-            'entries'      => $entries,
-            'resultMap'    => $results,
-            'stats'        => $stats['summary'],
-            'entryDetails' => $stats['perEntry'],
+            'title'              => 'Sesi ' . $session['area_code'],
+            'employee'           => (new CurrentEmployee())->get(),
+            'session'            => $session,
+            'columns'            => $columns,
+            'entries'            => $entries,
+            'resultMap'          => $results,
+            'attachmentsByEntry' => $attachmentsMap,
+            'stats'              => $stats['summary'],
+            'entryDetails'       => $stats['perEntry'],
         ]);
     }
 
@@ -113,6 +119,7 @@ class AuditController extends BaseController
 
         $entry        = null;
         $entryResults = [];
+        $attachments  = [];
 
         if ($entryId !== null) {
             $entry = (new AuditMachineEntryModel())
@@ -126,6 +133,9 @@ class AuditController extends BaseController
 
             $resultMap    = (new AuditEntryResultModel())->getMapForSession($sessionId);
             $entryResults = $resultMap[$entryId] ?? [];
+            $attachments  = db_connect()->tableExists('audit_machine_attachments')
+                ? (new AuditMachineAttachmentModel())->getForEntry($entryId)
+                : [];
         }
 
         $columns = AuditSessionService::resolveColumnsForSession($session);
@@ -136,6 +146,7 @@ class AuditController extends BaseController
             'session'        => $session,
             'entry'          => $entry,
             'entryResults'   => $entryResults,
+            'attachments'    => $attachments,
             'columns'        => $columns,
             'categoryGroups' => $this->groupColumnsByCategory($columns),
         ]);
@@ -143,44 +154,37 @@ class AuditController extends BaseController
 
     public function saveMachine(int $sessionId): ResponseInterface
     {
-        $this->requireSession($sessionId);
-        $input  = $this->extractMachineInput();
-        $userId = (int) (auth()->id() ?? 0);
-
-        try {
-            AuditSessionService::saveMachineEntry($sessionId, $input, $userId);
-        } catch (\DomainException $e) {
-            return redirect()->back()->withInput()->with('error', $e->getMessage());
-        }
-
-        $after     = trim((string) ($this->request->getPost('after') ?? 'session'));
-        $machineNo = trim($input['machine_no']);
-
-        if ($after === 'next') {
-            return redirect()->to('/audit-mc/sesi/' . $sessionId . '/mesin')
-                ->with('success', "Mesin {$machineNo} berhasil disimpan. Silakan input mesin berikutnya.");
-        }
-
-        return redirect()->to('/audit-mc/sesi/' . $sessionId)
-            ->with('success', "Mesin {$machineNo} berhasil disimpan.");
+        return $this->persistMachineWithAttachments($sessionId, null);
     }
 
     public function updateMachine(int $sessionId, int $entryId): ResponseInterface
     {
-        $this->requireSession($sessionId);
-        $input  = $this->extractMachineInput();
-        $userId = (int) (auth()->id() ?? 0);
+        return $this->persistMachineWithAttachments($sessionId, $entryId);
+    }
 
-        try {
-            AuditSessionService::saveMachineEntry($sessionId, $input, $userId, $entryId);
-        } catch (\DomainException $e) {
-            return redirect()->back()->withInput()->with('error', $e->getMessage());
+    public function attachment(int $attachmentId): ResponseInterface
+    {
+        $att = (new AuditMachineAttachmentModel())->find($attachmentId);
+
+        if ($att === null || empty($att['file_path'])) {
+            throw PageNotFoundException::forPageNotFound();
         }
 
-        $machineNo = trim($input['machine_no']);
+        $base = realpath(WRITEPATH . 'uploads/audit-mc');
+        $path = realpath(WRITEPATH . 'uploads/' . ltrim((string) $att['file_path'], '/\\'));
 
-        return redirect()->to('/audit-mc/sesi/' . $sessionId)
-            ->with('success', "Data mesin {$machineNo} berhasil diperbarui.");
+        if ($base === false || $path === false || ! str_starts_with($path, $base . DIRECTORY_SEPARATOR) || ! is_file($path)) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        $filename = preg_replace('/[^A-Za-z0-9._-]/', '_', basename((string) ($att['original_name'] ?: 'lampiran')));
+
+        return $this->response
+            ->setStatusCode(200)
+            ->setHeader('Content-Type', (string) ($att['mime_type'] ?: 'application/octet-stream'))
+            ->setHeader('Content-Disposition', 'inline; filename="' . $filename . '"')
+            ->setHeader('Content-Length', (string) filesize($path))
+            ->setBody((string) file_get_contents($path));
     }
 
     public function deleteMachine(int $sessionId, int $entryId): ResponseInterface
@@ -424,6 +428,168 @@ class AuditController extends BaseController
             ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
             ->setHeader('Cache-Control', 'max-age=0')
             ->setBody($binary);
+    }
+
+    private function persistMachineWithAttachments(int $sessionId, ?int $entryId): ResponseInterface
+    {
+        $this->requireSession($sessionId);
+        $input     = $this->extractMachineInput();
+        $userId    = (int) (auth()->id() ?? 0);
+        $deleteIds = $entryId !== null ? $this->extractDeleteAttachmentIds() : [];
+
+        try {
+            $validFiles = $this->extractAndValidateAttachmentFiles();
+            AuditSessionService::validateMachineBeforeUpload($sessionId, $input, count($validFiles), $deleteIds, $entryId, true);
+        } catch (\DomainException $e) {
+            return redirect()->back()->withInput()->with('error', $e->getMessage());
+        }
+
+        $movedAbsPaths  = [];
+        $newAttachments = [];
+
+        try {
+            if ($validFiles !== []) {
+                $uploadDir = WRITEPATH . 'uploads/audit-mc/' . $sessionId;
+                if (! is_dir($uploadDir) && ! mkdir($uploadDir, 0775, true) && ! is_dir($uploadDir)) {
+                    throw new \RuntimeException('Folder upload lampiran tidak dapat dibuat.');
+                }
+
+                foreach ($validFiles as $file) {
+                    $clientName = basename((string) $file->getClientName()) ?: 'lampiran';
+                    $mime       = $this->detectUploadedMime($file);
+                    $size       = (int) $file->getSize();
+                    $randomName = $file->getRandomName();
+
+                    $file->move($uploadDir, $randomName);
+                    $absPath = $uploadDir . DIRECTORY_SEPARATOR . $randomName;
+                    if (! is_file($absPath)) {
+                        throw new \RuntimeException('Lampiran gagal disimpan ke penyimpanan.');
+                    }
+
+                    $movedAbsPaths[]  = $absPath;
+                    $newAttachments[] = [
+                        'file_path'     => 'audit-mc/' . $sessionId . '/' . $randomName,
+                        'original_name' => mb_substr($clientName, 0, 255),
+                        'mime_type'     => $mime,
+                        'file_size'     => $size,
+                    ];
+                }
+            }
+
+            AuditSessionService::saveMachineEntry(
+                $sessionId,
+                $input,
+                $userId,
+                $entryId,
+                $newAttachments,
+                $deleteIds,
+                true
+            );
+        } catch (\Throwable $e) {
+            foreach ($movedAbsPaths as $path) {
+                if (is_file($path)) {
+                    @unlink($path);
+                }
+            }
+
+            $message = $e instanceof \DomainException
+                ? $e->getMessage()
+                : 'Gagal menyimpan data mesin atau lampiran. Silakan coba lagi.';
+
+            return redirect()->back()->withInput()->with('error', $message);
+        }
+
+        $machineNo = trim($input['machine_no']);
+
+        if ($entryId === null) {
+            $after = trim((string) ($this->request->getPost('after') ?? 'session'));
+            if ($after === 'next') {
+                return redirect()->to('/audit-mc/sesi/' . $sessionId . '/mesin')
+                    ->with('success', "Mesin {$machineNo} berhasil disimpan. Silakan input mesin berikutnya.");
+            }
+
+            return redirect()->to('/audit-mc/sesi/' . $sessionId)
+                ->with('success', "Mesin {$machineNo} berhasil disimpan.");
+        }
+
+        return redirect()->to('/audit-mc/sesi/' . $sessionId)
+            ->with('success', "Data mesin {$machineNo} berhasil diperbarui.");
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function extractDeleteAttachmentIds(): array
+    {
+        $raw = $this->request->getPost('delete_attachment_ids');
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $ids = [];
+        foreach ($raw as $val) {
+            $id = (int) $val;
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * @return list<UploadedFile>
+     */
+    private function extractAndValidateAttachmentFiles(): array
+    {
+        $raw = $this->request->getFileMultiple('attachments');
+        if (! is_array($raw)) {
+            $all = $this->request->getFiles();
+            $sub = $all['attachments'] ?? [];
+            $raw = is_array($sub) ? $sub : ($sub instanceof UploadedFile ? [$sub] : []);
+        }
+
+        $validFiles = [];
+        foreach ($raw as $file) {
+            if (! $file instanceof UploadedFile) {
+                continue;
+            }
+
+            if ($file->getError() === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+
+            if (! $file->isValid()) {
+                throw new \DomainException('Salah satu foto/file gagal diunggah (' . $file->getErrorString() . ').');
+            }
+
+            if ((int) $file->getSize() > AuditSessionService::MAX_ATTACHMENT_BYTES) {
+                throw new \DomainException('Ukuran setiap foto/file maksimal 5 MB.');
+            }
+
+            $mime = $this->detectUploadedMime($file);
+            if (! in_array($mime, AuditSessionService::ALLOWED_ATTACHMENT_MIMES, true)) {
+                throw new \DomainException('Format lampiran harus JPG, PNG, WEBP, GIF, atau PDF.');
+            }
+
+            $validFiles[] = $file;
+        }
+
+        return $validFiles;
+    }
+
+    private function detectUploadedMime(UploadedFile $file): string
+    {
+        try {
+            $detected = (string) $file->getMimeType();
+            if ($detected !== '') {
+                return strtolower($detected);
+            }
+        } catch (\Throwable) {
+            // fallback ke client mime bila temp file tidak mendukung finfo
+        }
+
+        return strtolower((string) $file->getClientMimeType());
     }
 
     private function isValidDate(string $value): bool

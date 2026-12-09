@@ -4,11 +4,23 @@ namespace App\Libraries;
 
 use App\Models\AreaChecklistConfigModel;
 use App\Models\AuditEntryResultModel;
+use App\Models\AuditMachineAttachmentModel;
 use App\Models\AuditMachineEntryModel;
 use App\Models\AuditSessionModel;
 
 class AuditSessionService
 {
+    public const MIN_ATTACHMENTS        = 1;
+    public const MAX_ATTACHMENTS        = 3;
+    public const MAX_ATTACHMENT_BYTES   = 5242880;
+    public const ALLOWED_ATTACHMENT_MIMES = [
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'image/gif',
+        'application/pdf',
+    ];
+
     private const ALLOWED_STATUSES = ['RUNNING', 'CO', 'STOP'];
     private const ALLOWED_NEEDLES  = ['120', '144', '168'];
     private const ALLOWED_TYPES    = ['PLAIN', 'TERRY'];
@@ -40,15 +52,22 @@ class AuditSessionService
     }
 
     /**
-     * Validasi dan simpan entri mesin beserta hasil checklist dalam satu transaksi DB.
+     * Validasi awal input mesin & kuota lampiran sebelum file dipindahkan ke disk.
      *
      * @param array<string, mixed> $input
+     * @param list<int>            $deleteAttachmentIds
+     * @return list<array<string, mixed>> Daftar row lampiran existing yang akan dihapus
      */
-    public static function saveMachineEntry(int $sessionId, array $input, int $userId, ?int $entryId = null): int
-    {
+    public static function validateMachineBeforeUpload(
+        int $sessionId,
+        array $input,
+        int $newFileCount,
+        array $deleteAttachmentIds = [],
+        ?int $entryId = null,
+        bool $requireAttachments = true
+    ): array {
         $sessionModel = new AuditSessionModel();
         $entryModel   = new AuditMachineEntryModel();
-        $resultModel  = new AuditEntryResultModel();
 
         $session = self::requireEditableSession($sessionModel, $sessionId);
 
@@ -63,25 +82,70 @@ class AuditSessionService
         }
 
         $machineData = self::validateMachineInput($input);
+        self::assertNoDuplicateMachine($entryModel, $sessionId, $machineData, $entryId);
 
-        $dupBuilder = $entryModel->where('session_id', $sessionId)
-            ->where('machine_no', $machineData['machine_no'])
-            ->where('needle', $machineData['needle'])
-            ->where('machine_type', $machineData['machine_type']);
+        $columns    = self::resolveColumnsForSession($session);
+        $rawResults = is_array($input['results'] ?? null) ? $input['results'] : [];
+        self::buildValidatedResultRows($columns, $rawResults, $machineData['machine_status']);
+
+        if ($requireAttachments) {
+            $plan = self::validateAttachmentCountPlan($entryId, $newFileCount, $deleteAttachmentIds);
+
+            return $plan['to_delete'];
+        }
+
+        return [];
+    }
+
+    /**
+     * Validasi dan simpan entri mesin beserta hasil checklist dan metadata lampiran dalam satu transaksi DB.
+     *
+     * @param array<string, mixed>       $input
+     * @param list<array<string, mixed>> $newAttachments
+     * @param list<int>                  $deleteAttachmentIds
+     */
+    public static function saveMachineEntry(
+        int $sessionId,
+        array $input,
+        int $userId,
+        ?int $entryId = null,
+        array $newAttachments = [],
+        array $deleteAttachmentIds = [],
+        bool $requireAttachments = false
+    ): int {
+        $sessionModel    = new AuditSessionModel();
+        $entryModel      = new AuditMachineEntryModel();
+        $resultModel     = new AuditEntryResultModel();
+        $attachmentModel = new AuditMachineAttachmentModel();
+
+        $session = self::requireEditableSession($sessionModel, $sessionId);
 
         if ($entryId !== null) {
-            $dupBuilder->where('id !=', $entryId);
+            $existingEntry = $entryModel->where('id', $entryId)
+                ->where('session_id', $sessionId)
+                ->first();
+
+            if ($existingEntry === null) {
+                throw new \DomainException('Entri mesin tidak ditemukan pada sesi ini.');
+            }
         }
 
-        if ($dupBuilder->first() !== null) {
-            throw new \DomainException("Mesin {$machineData['machine_no']} dengan spesifikasi tersebut sudah tercatat di sesi ini.");
-        }
+        $machineData = self::validateMachineInput($input);
+        self::assertNoDuplicateMachine($entryModel, $sessionId, $machineData, $entryId);
 
         $columns    = self::resolveColumnsForSession($session);
         $rawResults = is_array($input['results'] ?? null) ? $input['results'] : [];
         $resultRows = self::buildValidatedResultRows($columns, $rawResults, $machineData['machine_status']);
 
-        $db = \Config\Database::connect();
+        $toDeleteRows = [];
+        $db           = \Config\Database::connect();
+        $hasAttTable  = $db->tableExists('audit_machine_attachments');
+
+        if ($requireAttachments || $newAttachments !== [] || $deleteAttachmentIds !== []) {
+            $plan         = self::validateAttachmentCountPlan($entryId, count($newAttachments), $deleteAttachmentIds);
+            $toDeleteRows = $plan['to_delete'];
+        }
+
         $db->transBegin();
 
         try {
@@ -95,10 +159,15 @@ class AuditSessionService
             ];
 
             if ($entryId === null) {
-                $entryPayload['created_by_user_id'] = $userId;
+                $entryPayload['created_by_user_id'] = $userId > 0 ? $userId : null;
                 $savedEntryId = (int) $entryModel->insert($entryPayload, true);
+                if ($savedEntryId <= 0) {
+                    throw new \RuntimeException('Gagal menyimpan entri mesin ke database.');
+                }
             } else {
-                $entryModel->update($entryId, $entryPayload);
+                if ($entryModel->update($entryId, $entryPayload) === false) {
+                    throw new \RuntimeException('Gagal memperbarui entri mesin ke database.');
+                }
                 $savedEntryId = $entryId;
                 $resultModel->where('entry_id', $savedEntryId)->delete();
             }
@@ -116,27 +185,54 @@ class AuditSessionService
                 $resultModel->insertBatch($batch);
             }
 
+            if ($hasAttTable && $toDeleteRows !== []) {
+                $deleteIds = array_map(static fn (array $r): int => (int) $r['id'], $toDeleteRows);
+                $attachmentModel->where('entry_id', $savedEntryId)->whereIn('id', $deleteIds)->delete();
+            }
+
+            if ($hasAttTable && $newAttachments !== []) {
+                $now      = date('Y-m-d H:i:s');
+                $attBatch = [];
+                foreach ($newAttachments as $att) {
+                    $attBatch[] = [
+                        'entry_id'           => $savedEntryId,
+                        'file_path'          => (string) ($att['file_path'] ?? ''),
+                        'original_name'      => (string) ($att['original_name'] ?? ''),
+                        'mime_type'          => (string) ($att['mime_type'] ?? ''),
+                        'file_size'          => (int) ($att['file_size'] ?? 0),
+                        'created_by_user_id' => $userId > 0 ? $userId : null,
+                        'created_at'         => $now,
+                    ];
+                }
+                $attachmentModel->insertBatch($attBatch);
+            }
+
             if ($db->transStatus() === false) {
                 throw new \RuntimeException('Gagal menyimpan entri mesin ke database.');
             }
 
             $db->transCommit();
-
-            return $savedEntryId;
         } catch (\Throwable $e) {
             $db->transRollback();
             throw $e;
         }
+
+        if ($toDeleteRows !== []) {
+            self::deletePhysicalAttachments($toDeleteRows);
+        }
+
+        return $savedEntryId;
     }
 
     /**
-     * Hapus entri mesin pada sesi DRAFT.
+     * Hapus entri mesin pada sesi DRAFT beserta lampiran DB & file fisik.
      */
     public static function deleteMachineEntry(int $sessionId, int $entryId): void
     {
-        $sessionModel = new AuditSessionModel();
-        $entryModel   = new AuditMachineEntryModel();
-        $resultModel  = new AuditEntryResultModel();
+        $sessionModel    = new AuditSessionModel();
+        $entryModel      = new AuditMachineEntryModel();
+        $resultModel     = new AuditEntryResultModel();
+        $attachmentModel = new AuditMachineAttachmentModel();
 
         self::requireEditableSession($sessionModel, $sessionId);
 
@@ -148,10 +244,16 @@ class AuditSessionService
             throw new \DomainException('Entri mesin tidak ditemukan pada sesi ini.');
         }
 
-        $db = \Config\Database::connect();
+        $db          = \Config\Database::connect();
+        $hasAttTable = $db->tableExists('audit_machine_attachments');
+        $attachments = $hasAttTable ? $attachmentModel->getForEntry($entryId) : [];
+
         $db->transBegin();
 
         try {
+            if ($hasAttTable) {
+                $attachmentModel->where('entry_id', $entryId)->delete();
+            }
             $resultModel->where('entry_id', $entryId)->delete();
             $entryModel->delete($entryId);
 
@@ -163,6 +265,10 @@ class AuditSessionService
         } catch (\Throwable $e) {
             $db->transRollback();
             throw $e;
+        }
+
+        if ($attachments !== []) {
+            self::deletePhysicalAttachments($attachments);
         }
     }
 
@@ -412,5 +518,94 @@ class AuditSessionService
         }
 
         throw new \DomainException("Nilai checklist untuk {$label} tidak valid.");
+    }
+
+    /**
+     * @param array<string, mixed> $machineData
+     */
+    private static function assertNoDuplicateMachine(
+        AuditMachineEntryModel $entryModel,
+        int $sessionId,
+        array $machineData,
+        ?int $entryId
+    ): void {
+        $dupBuilder = $entryModel->where('session_id', $sessionId)
+            ->where('machine_no', $machineData['machine_no'])
+            ->where('needle', $machineData['needle'])
+            ->where('machine_type', $machineData['machine_type']);
+
+        if ($entryId !== null) {
+            $dupBuilder->where('id !=', $entryId);
+        }
+
+        if ($dupBuilder->first() !== null) {
+            throw new \DomainException("Mesin {$machineData['machine_no']} dengan spesifikasi tersebut sudah tercatat di sesi ini.");
+        }
+    }
+
+    /**
+     * @param list<int> $deleteAttachmentIds
+     * @return array{to_delete: list<array<string, mixed>>, kept_count: int, total_count: int}
+     */
+    private static function validateAttachmentCountPlan(?int $entryId, int $newFileCount, array $deleteAttachmentIds): array
+    {
+        $existing = [];
+        if ($entryId !== null) {
+            $db = \Config\Database::connect();
+            if ($db->tableExists('audit_machine_attachments')) {
+                $existing = (new AuditMachineAttachmentModel())->getForEntry($entryId);
+            }
+        }
+
+        $deleteMap = array_flip(array_map('intval', $deleteAttachmentIds));
+        $toDelete  = [];
+        $keptCount = 0;
+
+        foreach ($existing as $row) {
+            if (isset($deleteMap[(int) $row['id']])) {
+                $toDelete[] = $row;
+            } else {
+                $keptCount++;
+            }
+        }
+
+        $totalCount = $keptCount + $newFileCount;
+
+        if ($totalCount < self::MIN_ATTACHMENTS) {
+            throw new \DomainException('Minimal ' . self::MIN_ATTACHMENTS . ' foto atau file lampiran wajib diunggah.');
+        }
+
+        if ($totalCount > self::MAX_ATTACHMENTS) {
+            throw new \DomainException('Maksimal ' . self::MAX_ATTACHMENTS . ' foto atau file lampiran per mesin.');
+        }
+
+        return [
+            'to_delete'   => $toDelete,
+            'kept_count'  => $keptCount,
+            'total_count' => $totalCount,
+        ];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $attachments
+     */
+    private static function deletePhysicalAttachments(array $attachments): void
+    {
+        $base = realpath(WRITEPATH . 'uploads/audit-mc');
+        if ($base === false) {
+            return;
+        }
+
+        foreach ($attachments as $att) {
+            $relPath = ltrim((string) ($att['file_path'] ?? ''), '/\\');
+            if ($relPath === '') {
+                continue;
+            }
+
+            $fullPath = realpath(WRITEPATH . 'uploads/' . $relPath);
+            if ($fullPath !== false && str_starts_with($fullPath, $base . DIRECTORY_SEPARATOR) && is_file($fullPath)) {
+                @unlink($fullPath);
+            }
+        }
     }
 }

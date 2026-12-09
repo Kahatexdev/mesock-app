@@ -51,6 +51,7 @@ $routes->group('', ['filter' => 'session'], static function ($routes) {
         $routes->post('sesi/(:num)/mesin/(:num)/update', 'AuditController::updateMachine/$1/$2', ['filter' => 'csrf']);
         $routes->post('sesi/(:num)/mesin/(:num)/hapus', 'AuditController::deleteMachine/$1/$2', ['filter' => 'csrf']);
         $routes->get('riwayat', 'AuditController::history');
+        $routes->get('lampiran/(:num)', 'AuditController::attachment/$1');
         $routes->get('sesi/(:num)/export', 'AuditController::exportSession/$1');
         $routes->get('export', 'AuditController::exportDate');
 

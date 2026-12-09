@@ -1,10 +1,12 @@
 <?php
 
 use App\Database\Migrations\CreateAuditKnittingTables;
+use App\Database\Migrations\CreateAuditMachineAttachmentsTable;
 use App\Database\Seeds\AuditKnittingSeeder;
 use App\Libraries\AuditSessionService;
 use App\Models\AreaChecklistConfigModel;
 use App\Models\AuditEntryResultModel;
+use App\Models\AuditMachineAttachmentModel;
 use App\Models\AuditMachineEntryModel;
 use App\Models\AuditSessionModel;
 use App\Models\ChecklistItemModel;
@@ -19,6 +21,8 @@ final class AuditSessionServiceTest extends CIUnitTestCase
     private AuditEntryResultModel $resultModel;
     private AreaChecklistConfigModel $configModel;
     private ChecklistItemModel $itemModel;
+    /** @var list<string> */
+    private array $cleanupFiles = [];
 
     protected function setUp(): void
     {
@@ -42,7 +46,9 @@ final class AuditSessionServiceTest extends CIUnitTestCase
         $this->forge->createTable('areas', true);
 
         require_once APPPATH . 'Database/Migrations/2026-12-09-000001_CreateAuditKnittingTables.php';
+        require_once APPPATH . 'Database/Migrations/2026-12-09-000002_CreateAuditMachineAttachmentsTable.php';
         (new CreateAuditKnittingTables())->up();
+        (new CreateAuditMachineAttachmentsTable())->up();
         (new AuditKnittingSeeder(new \Config\Database(), $db))->run();
 
         $this->sessionModel = new AuditSessionModel();
@@ -54,7 +60,15 @@ final class AuditSessionServiceTest extends CIUnitTestCase
 
     protected function tearDown(): void
     {
+        foreach ($this->cleanupFiles as $file) {
+            if (is_file($file)) {
+                @unlink($file);
+            }
+        }
+        $this->cleanupFiles = [];
+
         foreach ([
+            'audit_machine_attachments',
             'audit_entry_results',
             'audit_machine_entries',
             'area_checklist_configs',
@@ -359,6 +373,120 @@ final class AuditSessionServiceTest extends CIUnitTestCase
 
         AuditSessionService::deleteMachineEntry((int) $session['id'], $entryId);
         $this->assertNull($this->entryModel->find($entryId));
+    }
+
+    public function testAttachmentCountValidationEditRetentionAndDeleteCleanup(): void
+    {
+        $session = $this->sessionModel->findOrCreateDraft('KK1A', '2026-12-09', 15, 'Auditor A');
+        $sid     = (int) $session['id'];
+        $results = $this->buildAllRequiredResults('KK1A');
+
+        // 0 lampiran wajib ditolak untuk RUNNING, CO, maupun STOP
+        foreach (['RUNNING', 'CO', 'STOP'] as $status) {
+            $caught = false;
+            try {
+                AuditSessionService::validateMachineBeforeUpload($sid, [
+                    'machine_no'     => '10',
+                    'machine_status' => $status,
+                    'needle'         => '168',
+                    'machine_type'   => 'PLAIN',
+                    'results'        => $status === 'RUNNING' ? $results : [],
+                ], 0, [], null, true);
+            } catch (\DomainException $e) {
+                $caught = true;
+                $this->assertStringContainsString('Minimal 1', $e->getMessage());
+            }
+            $this->assertTrue($caught, "Status {$status} must reject 0 attachments");
+        }
+
+        // > 3 lampiran ditolak
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('Maksimal 3');
+        try {
+            AuditSessionService::validateMachineBeforeUpload($sid, [
+                'machine_no'     => '10',
+                'machine_status' => 'RUNNING',
+                'needle'         => '168',
+                'machine_type'   => 'PLAIN',
+                'results'        => $results,
+            ], 4, [], null, true);
+        } finally {
+            // Lanjutkan pengujian siklus simpan -> edit -> hapus di test terpisah bila exception tertangkap
+        }
+    }
+
+    public function testAttachmentEditDeletionAndPhysicalFileCleanup(): void
+    {
+        $session = $this->sessionModel->findOrCreateDraft('KK1A', '2026-12-09', 15, 'Auditor A');
+        $sid     = (int) $session['id'];
+        $dir     = WRITEPATH . 'uploads/audit-mc/' . $sid;
+        if (! is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+
+        $rel1 = "audit-mc/{$sid}/test_a_" . uniqid() . '.png';
+        $rel2 = "audit-mc/{$sid}/test_b_" . uniqid() . '.png';
+        $rel3 = "audit-mc/{$sid}/test_c_" . uniqid() . '.pdf';
+        $abs1 = WRITEPATH . 'uploads/' . $rel1;
+        $abs2 = WRITEPATH . 'uploads/' . $rel2;
+        $abs3 = WRITEPATH . 'uploads/' . $rel3;
+        file_put_contents($abs1, 'img1');
+        file_put_contents($abs2, 'img2');
+        file_put_contents($abs3, '%PDF-1.4');
+        $this->cleanupFiles = [$abs1, $abs2, $abs3];
+
+        $entryId = AuditSessionService::saveMachineEntry($sid, [
+            'machine_no'     => '12',
+            'machine_status' => 'CO',
+            'needle'         => '144',
+            'machine_type'   => '',
+            'results'        => [],
+        ], 15, null, [
+            ['file_path' => $rel1, 'original_name' => 'a.png', 'mime_type' => 'image/png', 'file_size' => 4],
+            ['file_path' => $rel2, 'original_name' => 'b.png', 'mime_type' => 'image/png', 'file_size' => 4],
+        ], [], true);
+
+        $attModel = new AuditMachineAttachmentModel();
+        $initial  = $attModel->getForEntry($entryId);
+        $this->assertCount(2, $initial);
+
+        // Hapus semua existing tanpa file baru (sisa 0) -> ditolak, file lama tidak terhapus
+        try {
+            AuditSessionService::saveMachineEntry($sid, [
+                'machine_no'     => '12',
+                'machine_status' => 'CO',
+                'needle'         => '144',
+                'machine_type'   => '',
+                'results'        => [],
+            ], 15, $entryId, [], [(int) $initial[0]['id'], (int) $initial[1]['id']], true);
+            $this->fail('Expected DomainException when deleting all attachments without replacement');
+        } catch (\DomainException $e) {
+            $this->assertStringContainsString('Minimal 1', $e->getMessage());
+        }
+        $this->assertFileExists($abs1);
+        $this->assertFileExists($abs2);
+
+        // Hapus 1 lama + tambah 1 baru -> sisa 2, file lama ke-1 terhapus dari disk
+        AuditSessionService::saveMachineEntry($sid, [
+            'machine_no'     => '12',
+            'machine_status' => 'CO',
+            'needle'         => '144',
+            'machine_type'   => '',
+            'results'        => [],
+        ], 15, $entryId, [
+            ['file_path' => $rel3, 'original_name' => 'c.pdf', 'mime_type' => 'application/pdf', 'file_size' => 8],
+        ], [(int) $initial[0]['id']], true);
+
+        $this->assertFileDoesNotExist($abs1);
+        $this->assertFileExists($abs2);
+        $this->assertFileExists($abs3);
+        $this->assertCount(2, $attModel->getForEntry($entryId));
+
+        // Hapus entri mesin -> sisa file fisik & baris DB ikut terhapus
+        AuditSessionService::deleteMachineEntry($sid, $entryId);
+        $this->assertCount(0, $attModel->getForEntry($entryId));
+        $this->assertFileDoesNotExist($abs2);
+        $this->assertFileDoesNotExist($abs3);
     }
 
     /**

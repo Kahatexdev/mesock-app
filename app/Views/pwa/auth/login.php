@@ -15,7 +15,7 @@
 
     <link rel="stylesheet" href="<?= base_url('assets/css/bootstrap.min.css') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/css/nucleo-icons.css') ?>">
-    <link rel="stylesheet" href="<?= base_url('assets/css/pwa.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/pwa.css') ?>?v=<?= @filemtime(FCPATH . 'assets/css/pwa.css') ?: '1' ?>">
 </head>
 <body class="pwa-app pwa-login-body" data-sw-url="<?= base_url('sw.js') ?>?v=<?= @filemtime(FCPATH . 'sw.js') ?: '1' ?>" data-sw-scope="<?= rtrim(site_url('cuti'), '/') ?>">
 
