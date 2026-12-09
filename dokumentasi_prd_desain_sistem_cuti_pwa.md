@@ -78,7 +78,7 @@ Catatan: tahap ini hanya mengelola dua peran di UI. Tugas supervisor/HRD pada ba
 | Otorisasi halaman | Filter `session`; filter kustom `teamaccess`; helper `is_super_team()` mengecek `teams.code === 'IE'` | Menu `/leaves` saat ini khusus tim IE |
 | Database | MySQLi, database `mesocks-app`; migrasi di `app/Database/Migrations` | Tambah migrasi baru; jangan membuat database terpisah |
 | Zona waktu | `appTimezone = 'UTC'` (`app/Config/App.php`) | **Harus diubah** ke `Asia/Jakarta` agar tanggal cuti benar |
-| URL | `app.indexPage = 'index.php'`; `.env` `app.baseURL = 'http://172.23.44.14/mesock-app/public/'` | Untuk URL PWA bersih, set `app.indexPage = ''` dan pastikan rewrite |
+| URL | `app.indexPage = 'index.php'`; `.env` `app.baseURL = 'http://172.23.36.126/mesock-app/public/'` | Untuk URL PWA bersih, set `app.indexPage = ''` dan pastikan rewrite |
 | UI | Soft UI Dashboard (Bootstrap 5), Open Sans, Nucleo Icons, Font Awesome, jQuery 3.7.1, DataTables, Select2, SweetAlert2, FullCalendar | Layout PWA memakai subset aset; jangan memuat DataTables/FullCalendar di halaman PWA |
 | PDF | `dompdf/dompdf ^3.1` | Ekspor PDF tersedia tanpa dependency baru |
 | Sanitasi | `ezyang/htmlpurifier ^4.19` | Pakai untuk konten kaya; alasan cuti cukup `esc()` |

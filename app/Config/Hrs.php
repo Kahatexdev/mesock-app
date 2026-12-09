@@ -29,7 +29,7 @@ class Hrs extends BaseConfig
     /**
      * URL penuh API hari libur nasional dari CapacityApps.
      */
-    public string $holidaysUrl = 'http://172.23.44.14/CapacityApps/public/api/getHariLibur';
+    public string $holidaysUrl = 'http://172.23.36.126/CapacityApps/public/api/getHariLibur';
 
     /**
      * Peta nama bagian HRS ke kode tim lokal.

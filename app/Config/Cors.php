@@ -31,7 +31,7 @@ class Cors extends BaseConfig
          * @see https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin
          *
          * E.g.:
-         *   - ['http://172.23.44.14/mesock-app/public']
+         *   - ['http://172.23.36.126/mesock-app/public']
          *   - ['https://www.example.com']
          */
         'allowedOrigins' => [],

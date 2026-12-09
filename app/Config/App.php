@@ -16,7 +16,7 @@ class App extends BaseConfig
      *
      * E.g., http://example.com/
      */
-    public string $baseURL = 'http://172.23.44.14/mesock-app/public';
+    public string $baseURL = 'http://172.23.36.126/mesock-app/public';
 
     /**
      * Allowed Hostnames in the Site URL other than the hostname in the baseURL.
@@ -198,7 +198,7 @@ class App extends BaseConfig
             $allowedHosts = [
                 'cuti.ruangrp.site',
                 'socks-app.kahatex-cj.lokal',
-                '172.23.44.14',
+                '172.23.36.126',
                 'localhost',
                 '127.0.0.1',
             ];
