@@ -3,6 +3,7 @@
 namespace App\Libraries;
 
 use App\Models\AuditEntryResultModel;
+use App\Models\AuditMachineAttachmentModel;
 use App\Models\AuditMachineEntryModel;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -10,6 +11,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\MemoryDrawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -28,6 +30,21 @@ class AuditExcelExporter
         10 => 'Oktober',
         11 => 'November',
         12 => 'Desember',
+    ];
+
+    private const BULAN_SINGKAT = [
+        1  => 'Jan',
+        2  => 'Feb',
+        3  => 'Mar',
+        4  => 'Apr',
+        5  => 'Mei',
+        6  => 'Jun',
+        7  => 'Jul',
+        8  => 'Agu',
+        9  => 'Sep',
+        10 => 'Okt',
+        11 => 'Nov',
+        12 => 'Des',
     ];
 
     /**
@@ -49,16 +66,35 @@ class AuditExcelExporter
             return $spreadsheet;
         }
 
-        $entryModel  = new AuditMachineEntryModel();
-        $resultModel = new AuditEntryResultModel();
-        $usedTitles  = [];
+        $entryModel      = new AuditMachineEntryModel();
+        $resultModel     = new AuditEntryResultModel();
+        $attachmentModel = new AuditMachineAttachmentModel();
+        $hasAttTable     = \Config\Database::connect()->tableExists('audit_machine_attachments');
+        $usedTitles      = [];
+        $sheetCursor     = 0;
 
-        foreach ($sessions as $index => $session) {
-            $sheet = $index === 0 ? $spreadsheet->getActiveSheet() : $spreadsheet->createSheet();
+        foreach ($sessions as $session) {
+            $sheet = $sheetCursor === 0 ? $spreadsheet->getActiveSheet() : $spreadsheet->createSheet();
+            $sheetCursor++;
             $title = self::makeUniqueSheetTitle((string) ($session['area_code'] ?? ''), $usedTitles);
             $sheet->setTitle($title);
 
-            self::populateSessionSheet($sheet, $session, $entryModel, $resultModel);
+            $entries = self::populateSessionSheet($sheet, $session, $entryModel, $resultModel);
+
+            $sessionId = (int) ($session['id'] ?? 0);
+            if ($hasAttTable && $sessionId > 0) {
+                $attachmentsByEntry = $attachmentModel->getGroupedForSession($sessionId);
+                if ($attachmentsByEntry !== []) {
+                    $photoSheet = $spreadsheet->createSheet();
+                    $sheetCursor++;
+                    $photoBaseTitle = self::buildPhotoSheetBaseTitle(
+                        (string) ($session['area_code'] ?? ''),
+                        (string) ($session['audit_date'] ?? '')
+                    );
+                    $photoSheet->setTitle(self::makeUniqueSheetTitle($photoBaseTitle, $usedTitles));
+                    self::populatePhotoEvidenceSheet($photoSheet, $session, $entries, $attachmentsByEntry);
+                }
+            }
         }
 
         $spreadsheet->setActiveSheetIndex(0);
@@ -90,13 +126,14 @@ class AuditExcelExporter
 
     /**
      * @param array<string, mixed> $session
+     * @return list<array<string, mixed>>
      */
     private static function populateSessionSheet(
         Worksheet $sheet,
         array $session,
         AuditMachineEntryModel $entryModel,
         AuditEntryResultModel $resultModel
-    ): void {
+    ): array {
         $columns      = AuditSessionService::resolveColumnsForSession($session);
         $sessionId    = (int) ($session['id'] ?? 0);
         $entries      = $sessionId > 0 ? $entryModel->getOrderedForSession($sessionId) : [];
@@ -109,6 +146,8 @@ class AuditExcelExporter
         $lastDataRow = self::writeDataRows($sheet, $columns, $entries, $resultMap, $lastCol, $lastColIndex);
         self::applyTableBordersAndWidths($sheet, $columns, $lastCol, $lastColIndex, $lastDataRow);
         self::writeFooterNotes($sheet, (string) ($session['notes'] ?? ''), $lastDataRow);
+
+        return $entries;
     }
 
     /**
@@ -226,25 +265,7 @@ class AuditExcelExporter
         $beforeKetCol    = Coordinate::stringFromColumnIndex($lastColIndex - 1);
 
         foreach ($entries as $entry) {
-            $machineNo = (string) ($entry['machine_no'] ?? '');
-            $status    = strtoupper((string) ($entry['machine_status'] ?? ''));
-
-            $displayMachineNo = match ($status) {
-                'CO'    => $machineNo . ' (CO)',
-                'STOP'  => $machineNo . ' (S)',
-                default => $machineNo,
-            };
-
-            $sheet->setCellValueExplicit("A{$rowNum}", $displayMachineNo, DataType::TYPE_STRING);
-
-            $needle = (string) ($entry['needle'] ?? '');
-            if ($needle !== '') {
-                $sheet->setCellValue("B{$rowNum}", is_numeric($needle) ? (int) $needle : $needle);
-            } else {
-                $sheet->setCellValueExplicit("B{$rowNum}", '', DataType::TYPE_STRING);
-            }
-
-            $sheet->setCellValueExplicit("C{$rowNum}", (string) ($entry['machine_type'] ?? ''), DataType::TYPE_STRING);
+            self::writeMachineIdentityCells($sheet, $rowNum, $entry);
 
             $entryId      = (int) ($entry['id'] ?? 0);
             $entryResults = $resultMap[$entryId] ?? [];
@@ -422,5 +443,279 @@ class AuditExcelExporter
         $usedTitles[] = mb_strtolower($candidate);
 
         return $candidate;
+    }
+
+    /**
+     * Tulis kolom identitas mesin standar (A: No Mc, B: Jarum, C: Jenis).
+     *
+     * @param array<string, mixed> $entry
+     */
+    private static function writeMachineIdentityCells(Worksheet $sheet, int $rowNum, array $entry): void
+    {
+        $machineNo = (string) ($entry['machine_no'] ?? '');
+        $status    = strtoupper((string) ($entry['machine_status'] ?? ''));
+
+        $displayMachineNo = match ($status) {
+            'CO'    => $machineNo . ' (CO)',
+            'STOP'  => $machineNo . ' (S)',
+            default => $machineNo,
+        };
+
+        $sheet->setCellValueExplicit("A{$rowNum}", $displayMachineNo, DataType::TYPE_STRING);
+
+        $needle = (string) ($entry['needle'] ?? '');
+        if ($needle !== '') {
+            $sheet->setCellValue("B{$rowNum}", is_numeric($needle) ? (int) $needle : $needle);
+        } else {
+            $sheet->setCellValueExplicit("B{$rowNum}", '', DataType::TYPE_STRING);
+        }
+
+        $sheet->setCellValueExplicit("C{$rowNum}", (string) ($entry['machine_type'] ?? ''), DataType::TYPE_STRING);
+    }
+
+    /**
+     * Format judul dasar sheet bukti foto: contoh "Foto KK1A 9 Des 26".
+     */
+    private static function buildPhotoSheetBaseTitle(string $areaCode, string $dateStr): string
+    {
+        $area  = trim($areaCode) !== '' ? trim($areaCode) : 'AREA';
+        $short = self::formatShortIndonesianDate($dateStr);
+
+        return $short !== '' ? "Foto {$area} {$short}" : "Foto {$area}";
+    }
+
+    private static function formatShortIndonesianDate(string $dateStr): string
+    {
+        $trimmed = trim($dateStr);
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $trimmed, $m) === 1) {
+            $year2 = substr($m[1], -2);
+            $month = (int) $m[2];
+            $day   = (int) $m[3];
+
+            if (isset(self::BULAN_SINGKAT[$month])) {
+                return "{$day} " . self::BULAN_SINGKAT[$month] . " {$year2}";
+            }
+        }
+
+        return $trimmed;
+    }
+
+    /**
+     * Buat sheet bukti foto per area & tanggal dengan baris sesuai No Mc, Jarum, Jenis.
+     *
+     * @param array<string, mixed>                     $session
+     * @param list<array<string, mixed>>               $entries
+     * @param array<int, list<array<string, mixed>>>   $attachmentsByEntry
+     */
+    private static function populatePhotoEvidenceSheet(
+        Worksheet $sheet,
+        array $session,
+        array $entries,
+        array $attachmentsByEntry
+    ): void {
+        $areaCode    = trim((string) ($session['area_code'] ?? ''));
+        $tanggalIndo = self::formatIndonesianDate((string) ($session['audit_date'] ?? ''));
+
+        $sheet->mergeCells('A1:H1');
+        $sheet->setCellValueExplicit('A1', 'BUKTI FOTO / LAMPIRAN AUDIT KNITTING', DataType::TYPE_STRING);
+        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(12);
+        $sheet->getStyle('A1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getRowDimension(1)->setRowHeight(22);
+
+        $sheet->setCellValueExplicit('A2', 'Area : ' . $areaCode, DataType::TYPE_STRING);
+        $sheet->setCellValueExplicit('H2', 'Tanggal : ' . $tanggalIndo, DataType::TYPE_STRING);
+        $sheet->getStyle('A2:H2')->getFont()->setBold(true);
+        $sheet->getStyle('H2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+
+        $headers = [
+            'A' => 'No Mc',
+            'B' => 'Jarum',
+            'C' => 'Jenis',
+            'D' => 'Status',
+            'E' => 'Keterangan',
+            'F' => 'Lampiran 1',
+            'G' => 'Lampiran 2',
+            'H' => 'Lampiran 3',
+        ];
+
+        foreach ($headers as $col => $title) {
+            $sheet->setCellValueExplicit("{$col}3", $title, DataType::TYPE_STRING);
+        }
+
+        $sheet->getStyle('A3:H3')->applyFromArray([
+            'font' => ['bold' => true],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical'   => Alignment::VERTICAL_CENTER,
+                'wrapText'   => true,
+            ],
+            'fill' => [
+                'fillType'   => Fill::FILL_SOLID,
+                'startColor' => ['rgb' => 'EDF1F5'],
+            ],
+        ]);
+        $sheet->getRowDimension(3)->setRowHeight(24);
+
+        $rowNum = 4;
+        foreach ($entries as $entry) {
+            $entryId   = (int) ($entry['id'] ?? 0);
+            $entryAtts = $attachmentsByEntry[$entryId] ?? [];
+            if ($entryAtts === []) {
+                continue;
+            }
+
+            self::writeMachineIdentityCells($sheet, $rowNum, $entry);
+            $sheet->setCellValueExplicit("D{$rowNum}", strtoupper((string) ($entry['machine_status'] ?? 'RUNNING')), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("E{$rowNum}", (string) ($entry['keterangan'] ?? ''), DataType::TYPE_STRING);
+
+            $sheet->getStyle("A{$rowNum}:D{$rowNum}")->getAlignment()
+                ->setHorizontal(Alignment::HORIZONTAL_CENTER)
+                ->setVertical(Alignment::VERTICAL_CENTER);
+
+            $sheet->getStyle("E{$rowNum}")->getAlignment()
+                ->setHorizontal(Alignment::HORIZONTAL_LEFT)
+                ->setVertical(Alignment::VERTICAL_CENTER)
+                ->setWrapText(true);
+
+            $rowHasImage = false;
+            $attCols     = ['F', 'G', 'H'];
+
+            for ($idx = 0; $idx < 3; $idx++) {
+                $colLetter = $attCols[$idx];
+                $att       = $entryAtts[$idx] ?? null;
+
+                if ($att === null) {
+                    $sheet->setCellValueExplicit("{$colLetter}{$rowNum}", '', DataType::TYPE_STRING);
+                    continue;
+                }
+
+                $drawing = self::createMemoryDrawingFromAttachment($att, "{$colLetter}{$rowNum}");
+                if ($drawing !== null) {
+                    $drawing->setWorksheet($sheet);
+                    $rowHasImage = true;
+                    continue;
+                }
+
+                $mime         = strtolower((string) ($att['mime_type'] ?? ''));
+                $originalName = (string) ($att['original_name'] ?? 'Lampiran');
+                $sizeKb       = max(1, (int) ceil(((int) ($att['file_size'] ?? 0)) / 1024));
+                $label        = $mime === 'application/pdf'
+                    ? "[PDF] {$originalName} ({$sizeKb} KB)"
+                    : "[File] {$originalName} ({$sizeKb} KB)";
+
+                $sheet->setCellValueExplicit("{$colLetter}{$rowNum}", $label, DataType::TYPE_STRING);
+                $sheet->getStyle("{$colLetter}{$rowNum}")->getAlignment()
+                    ->setHorizontal(Alignment::HORIZONTAL_CENTER)
+                    ->setVertical(Alignment::VERTICAL_CENTER)
+                    ->setWrapText(true);
+            }
+
+            if ($rowHasImage) {
+                $sheet->getRowDimension($rowNum)->setRowHeight(105);
+            }
+
+            $rowNum++;
+        }
+
+        $lastDataRow = max(3, $rowNum - 1);
+        $sheet->getStyle("A3:H{$lastDataRow}")->applyFromArray([
+            'borders' => [
+                'allBorders' => [
+                    'borderStyle' => Border::BORDER_THIN,
+                    'color'       => ['rgb' => '000000'],
+                ],
+            ],
+        ]);
+
+        $sheet->getColumnDimension('A')->setWidth(12);
+        $sheet->getColumnDimension('B')->setWidth(8);
+        $sheet->getColumnDimension('C')->setWidth(10);
+        $sheet->getColumnDimension('D')->setWidth(11);
+        $sheet->getColumnDimension('E')->setWidth(24);
+        $sheet->getColumnDimension('F')->setWidth(28);
+        $sheet->getColumnDimension('G')->setWidth(28);
+        $sheet->getColumnDimension('H')->setWidth(28);
+    }
+
+    /**
+     * @param array<string, mixed> $att
+     */
+    private static function createMemoryDrawingFromAttachment(array $att, string $coordinates): ?MemoryDrawing
+    {
+        $mime = strtolower((string) ($att['mime_type'] ?? ''));
+        if (! in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true)) {
+            return null;
+        }
+
+        if (! function_exists('imagecreatefromstring')) {
+            return null;
+        }
+
+        $base    = realpath(WRITEPATH . 'uploads/audit-mc');
+        $relPath = ltrim((string) ($att['file_path'] ?? ''), '/\\');
+        if ($base === false || $relPath === '') {
+            return null;
+        }
+
+        $absPath = realpath(WRITEPATH . 'uploads/' . $relPath);
+        if ($absPath === false || ! str_starts_with($absPath, $base . DIRECTORY_SEPARATOR) || ! is_file($absPath)) {
+            return null;
+        }
+
+        $raw = @file_get_contents($absPath);
+        if ($raw === false || $raw === '') {
+            return null;
+        }
+
+        $srcImg = @imagecreatefromstring($raw);
+        if ($srcImg === false) {
+            return null;
+        }
+
+        if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
+            $exif = @exif_read_data($absPath);
+            $ori  = is_array($exif) ? (int) ($exif['Orientation'] ?? 1) : 1;
+            $rotated = match ($ori) {
+                3       => @imagerotate($srcImg, 180, 0),
+                6       => @imagerotate($srcImg, -90, 0),
+                8       => @imagerotate($srcImg, 90, 0),
+                default => false,
+            };
+            if ($rotated !== false) {
+                $srcImg = $rotated;
+            }
+        }
+
+        $srcW = imagesx($srcImg);
+        $srcH = imagesy($srcImg);
+        if ($srcW <= 0 || $srcH <= 0) {
+            return null;
+        }
+
+        $maxDim = 600;
+        $scale  = min(1.0, $maxDim / max($srcW, $srcH));
+        $dstW   = max(1, (int) round($srcW * $scale));
+        $dstH   = max(1, (int) round($srcH * $scale));
+
+        $dstImg = imagecreatetruecolor($dstW, $dstH);
+        if ($dstImg === false) {
+            return null;
+        }
+
+        $white = imagecolorallocate($dstImg, 255, 255, 255);
+        imagefill($dstImg, 0, 0, $white);
+        imagecopyresampled($dstImg, $srcImg, 0, 0, 0, 0, $dstW, $dstH, $srcW, $srcH);
+
+        $drawing = new MemoryDrawing();
+        $drawing->setName((string) ($att['original_name'] ?? 'Bukti Foto'));
+        $drawing->setImageResource($dstImg);
+        $drawing->setRenderingFunction(MemoryDrawing::RENDERING_PNG);
+        $drawing->setMimeType(MemoryDrawing::MIMETYPE_PNG);
+        $drawing->setCoordinates($coordinates);
+        $drawing->setOffsetX(6);
+        $drawing->setOffsetY(6);
+        $drawing->setWidthAndHeight(190, 120);
+
+        return $drawing;
     }
 }
