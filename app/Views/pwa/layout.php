@@ -8,6 +8,7 @@ $isMe    = str_starts_with($path, 'cuti/profil');
 $isNotif = str_starts_with($path, 'cuti/notifikasi');
 $isStaff = auth()->loggedIn() && auth()->user()?->inGroup('staff');
 $pendingApprovals = $isStaff ? (new \App\Models\LeaveRequestModel())->countPending() : 0;
+$vapidPublicKey   = auth()->loggedIn() ? trim((string) (config('Cuti')->vapidPublicKey ?? '')) : '';
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -30,7 +31,16 @@ $pendingApprovals = $isStaff ? (new \App\Models\LeaveRequestModel())->countPendi
     <link rel="stylesheet" href="<?= base_url('assets/css/pwa.css') ?>">
     <?= $this->renderSection('styles') ?>
 </head>
-<body class="pwa-app" data-sw-url="<?= base_url('sw.js') ?>" data-sw-scope="<?= rtrim(site_url('cuti'), '/') ?>">
+<body class="pwa-app"
+    data-sw-url="<?= base_url('sw.js') ?>?v=<?= @filemtime(FCPATH . 'sw.js') ?: '1' ?>"
+    data-sw-scope="<?= rtrim(site_url('cuti'), '/') ?>"
+    <?php if (auth()->loggedIn() && $vapidPublicKey !== '') : ?>
+        data-vapid-key="<?= esc($vapidPublicKey) ?>"
+        data-push-subscribe="<?= esc(site_url('cuti/push/subscribe')) ?>"
+        data-push-unsubscribe="<?= esc(site_url('cuti/push/unsubscribe')) ?>"
+        data-csrf-header="<?= esc(config('Security')->headerName) ?>"
+        data-csrf-hash="<?= esc(csrf_hash()) ?>"
+    <?php endif; ?>>
 
 <div id="offline-banner" class="pwa-offline d-none" role="status" aria-live="polite">
     Kamu sedang offline. Sambungkan internet untuk melanjutkan.
@@ -64,6 +74,21 @@ $pendingApprovals = $isStaff ? (new \App\Models\LeaveRequestModel())->countPendi
         <div class="alert alert-danger pwa-alert" role="alert" aria-live="polite"><?= esc(session()->getFlashdata('error')) ?></div>
     <?php endif; ?>
 
+    <?php if (auth()->loggedIn() && $vapidPublicKey !== '' && ($isHome || $isAppr)) : ?>
+        <div id="pwa-push-banner" class="pwa-card d-none" role="region" aria-label="Notifikasi HP">
+            <div class="d-flex align-items-start justify-content-between gap-2">
+                <div>
+                    <strong class="d-block">Aktifkan notifikasi di HP</strong>
+                    <p class="pwa-muted mb-2">Terima pemberitahuan langsung saat pengajuan cuti dibuat atau diproses.</p>
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" id="pwa-push-banner-enable" class="btn btn-sm pwa-btn-primary">Aktifkan</button>
+                <button type="button" id="pwa-push-banner-dismiss" class="btn btn-sm btn-outline-secondary">Nanti</button>
+            </div>
+        </div>
+    <?php endif; ?>
+
     <?= $this->renderSection('content') ?>
 </main>
 
@@ -95,7 +120,7 @@ $pendingApprovals = $isStaff ? (new \App\Models\LeaveRequestModel())->countPendi
     </a>
 </nav>
 
-<script src="<?= base_url('assets/js/pwa.js') ?>"></script>
+<script src="<?= base_url('assets/js/pwa.js') ?>?v=<?= @filemtime(FCPATH . 'assets/js/pwa.js') ?: '1' ?>"></script>
 <?= $this->renderSection('scripts') ?>
 </body>
 </html>
