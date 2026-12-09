@@ -193,6 +193,34 @@ final class AuditAdminTest extends CIUnitTestCase
         $response->assertSee('Konfigurasi Checklist');
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testSuperTeamIeUserWithKaryawanGroupCanAccessAdminDashboard(): void
+    {
+        $db = \Config\Database::connect();
+        $db->table('teams')->insert([
+            'id'        => 1,
+            'name'      => 'Industrial Engineering',
+            'code'      => 'IE',
+            'is_active' => 1,
+        ]);
+        $db->table('user_profiles')->insert([
+            'user_id'   => 302,
+            'team_id'   => 1,
+            'fullname'  => 'IE Karyawan Lead',
+            'is_active' => 1,
+        ]);
+
+        // User punya grup karyawan (mis. provisioned dari /cuti/masuk) sekaligus tim IE (super team)
+        $this->mockAuthUser($this->makeFakeUser(302, ['karyawan'], 'ie_karyawan'));
+
+        $response = $this->get('audit-mc/admin');
+        $response->assertStatus(200);
+        $response->assertSee('Audit Knitting (MC)');
+        $response->assertSee('audit-mc/admin');
+        $response->assertSee('Konfigurasi Checklist');
+    }
+
     public function testReopenSubmittedSessionMovesStatusToDraftAndClearsSnapshot(): void
     {
         $this->mockAuthUser($this->makeFakeUser(202, ['staff'], 'staff_reopen'));

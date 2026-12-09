@@ -252,7 +252,7 @@
                                             Export .xlsx
                                         </a>
                                         <?php if ($isSubmitted) : ?>
-                                            <form method="post" action="<?= site_url('audit-mc/admin/sesi/' . $sid . '/reopen') ?>" class="d-inline" onsubmit="return confirm('Buka kembali sesi <?= esc($session['area_code'] ?? '') ?> (<?= esc($session['audit_date'] ?? '') ?>) ke status DRAFT?')">
+                                            <form method="post" action="<?= site_url('audit-mc/admin/sesi/' . $sid . '/reopen') ?>" class="d-inline" onsubmit="return confirm('Buka kembali sesi <?= esc($session['area_code'] ?? '', 'js') ?> (<?= esc($session['audit_date'] ?? '', 'js') ?>) ke status DRAFT?')">
                                                 <?= csrf_field() ?>
                                                 <button type="submit" class="cuti-btn-danger-outline audit-admin-btn">
                                                     Buka Kembali ke DRAFT
