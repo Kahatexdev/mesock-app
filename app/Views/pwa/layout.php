@@ -46,7 +46,7 @@ if ($displayUserName === '' && auth()->loggedIn()) {
 
     <link rel="stylesheet" href="<?= base_url('assets/css/bootstrap.min.css') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/css/nucleo-icons.css') ?>">
-    <link rel="stylesheet" href="<?= base_url('assets/css/pwa.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/pwa.css') ?>?v=<?= @filemtime(FCPATH . 'assets/css/pwa.css') ?: '1' ?>">
     <?= $this->renderSection('styles') ?>
 </head>
 <body class="pwa-app"

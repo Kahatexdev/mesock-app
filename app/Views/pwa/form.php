@@ -95,7 +95,7 @@ $afterDays      = (int) $cutiConfig->attachmentRequiredAfterDays;
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
-<script src="<?= base_url('assets/js/cuti-preview.js') ?>"></script>
+<script src="<?= base_url('assets/js/cuti-preview.js') ?>?v=<?= @filemtime(FCPATH . 'assets/js/cuti-preview.js') ?: '1' ?>"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     var box = document.getElementById('pwaPreviewBox');
