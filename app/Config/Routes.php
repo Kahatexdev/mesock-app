@@ -39,6 +39,22 @@ $routes->group('', ['filter' => 'session'], static function ($routes) {
         $routes->post('keluar', 'Cuti\AuthController::logout', ['filter' => 'csrf']);
     });
 
+    $routes->group('audit-mc', ['namespace' => 'App\Controllers\AuditMc'], static function ($routes) {
+        $routes->get('/', 'AuditController::index');
+        $routes->post('buka', 'AuditController::openSession', ['filter' => 'csrf']);
+        $routes->get('sesi/(:num)', 'AuditController::session/$1');
+        $routes->post('sesi/(:num)/catatan', 'AuditController::saveNotes/$1', ['filter' => 'csrf']);
+        $routes->post('sesi/(:num)/submit', 'AuditController::submit/$1', ['filter' => 'csrf']);
+        $routes->get('sesi/(:num)/mesin', 'AuditController::machineForm/$1');
+        $routes->post('sesi/(:num)/mesin/simpan', 'AuditController::saveMachine/$1', ['filter' => 'csrf']);
+        $routes->get('sesi/(:num)/mesin/(:num)', 'AuditController::machineForm/$1/$2');
+        $routes->post('sesi/(:num)/mesin/(:num)/update', 'AuditController::updateMachine/$1/$2', ['filter' => 'csrf']);
+        $routes->post('sesi/(:num)/mesin/(:num)/hapus', 'AuditController::deleteMachine/$1/$2', ['filter' => 'csrf']);
+        $routes->get('riwayat', 'AuditController::history');
+        $routes->get('sesi/(:num)/export', 'AuditController::exportSession/$1');
+        $routes->get('export', 'AuditController::exportDate');
+    });
+
     $routes->group('persetujuan/cuti', ['filter' => ['session', 'staffaccess']], static function ($routes) {
         $routes->get('/', 'PersetujuanController::index');
         $routes->get('(:num)', 'PersetujuanController::detail/$1');

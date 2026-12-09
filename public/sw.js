@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'cuti-static-v5';
+const STATIC_CACHE = 'cuti-static-v6';
 const BASE_URL = new URL('./', self.location).href;
 const OFFLINE_URL = new URL('./offline.html', self.location).href;
 const ICON_URL = new URL('./assets/img/pwa/icon-192.png', self.location).href;

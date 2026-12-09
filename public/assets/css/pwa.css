@@ -4,6 +4,7 @@
     --pwa-canvas: #EEF0F3;
     --pwa-paper: #FFFFFF;
     --pwa-line: #D8DDE4;
+    --pwa-control-border: #788396;
     --pwa-muted: #5B6675;
     --pwa-stitch: #D9A404;
     --pwa-success: #1F7A5A;
@@ -1260,4 +1261,421 @@ body.pwa-app {
         border-radius: 14px;
         overflow: hidden;
     }
+}
+
+/* Switcher modul & Audit Checklist MC */
+
+.pwa-site-header {
+    margin-bottom: 12px;
+}
+
+.pwa-site-header .pwa-header {
+    padding-bottom: 8px;
+}
+
+.pwa-module-switch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.pwa-module-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--pwa-control-border);
+    border-radius: 10px;
+    background: var(--pwa-paper);
+    color: var(--pwa-ink);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.pwa-module-pill:hover {
+    background: rgba(20, 33, 61, 0.06);
+    color: var(--pwa-ink);
+    text-decoration: none;
+}
+
+.pwa-module-pill.is-active {
+    border-color: var(--pwa-ink);
+    background: var(--pwa-ink);
+    color: #fff;
+}
+
+.pwa-quick-module {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 56px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    border: 1px solid var(--pwa-control-border);
+    border-radius: 12px;
+    background: var(--pwa-paper);
+    color: var(--pwa-ink);
+    text-decoration: none;
+}
+
+.pwa-quick-module:hover {
+    background: rgba(20, 33, 61, 0.04);
+    border-color: var(--pwa-ink);
+    color: var(--pwa-ink);
+    text-decoration: none;
+}
+
+.pwa-quick-module-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.pwa-quick-module-main strong {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.pwa-quick-module-main span {
+    color: var(--pwa-muted);
+    font-size: 12px;
+}
+
+.pwa-quick-module-arrow {
+    font-size: 18px;
+    font-weight: 700;
+    flex: 0 0 auto;
+}
+
+.pwa-form .pwa-control-contrast {
+    border-color: var(--pwa-control-border);
+}
+
+.pwa-app .pwa-btn-contrast {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-color: var(--pwa-control-border);
+    border-radius: 10px;
+    color: var(--pwa-ink);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.pwa-app .pwa-btn-danger-contrast {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-color: var(--pwa-danger);
+    border-radius: 10px;
+    color: var(--pwa-danger);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.pwa-audit-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pwa-audit-row {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    min-height: 56px;
+    padding: 10px 12px;
+    border: 1px solid var(--pwa-control-border);
+    border-radius: 12px;
+    background: var(--pwa-paper);
+    color: inherit;
+    text-decoration: none;
+}
+
+.pwa-audit-row:hover {
+    border-color: var(--pwa-ink);
+    color: inherit;
+    text-decoration: none;
+}
+
+.pwa-audit-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    border: 1px solid var(--pwa-control-border);
+    background: var(--pwa-paper);
+    color: var(--pwa-ink);
+    white-space: nowrap;
+}
+
+.pwa-audit-badge.is-draft {
+    border-color: #9A7200;
+    background: rgba(217, 164, 4, 0.16);
+    color: #5C4300;
+}
+
+.pwa-audit-badge.is-submitted {
+    border-color: var(--pwa-success);
+    background: rgba(31, 122, 90, 0.14);
+    color: #134E39;
+}
+
+.pwa-audit-kpi {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px 0 2px;
+    border-top: 1px dashed var(--pwa-line);
+}
+
+.pwa-audit-kpi > div {
+    text-align: center;
+}
+
+.pwa-audit-kpi .label {
+    display: block;
+    color: var(--pwa-muted);
+    font-size: 11px;
+}
+
+.pwa-audit-kpi strong {
+    display: block;
+    color: var(--pwa-ink);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.pwa-audit-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pwa-machine-card {
+    margin-bottom: 10px;
+}
+
+.pwa-machine-title {
+    display: block;
+    color: var(--pwa-ink);
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.pwa-machine-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--pwa-muted);
+}
+
+.pwa-finding-box {
+    margin-top: 8px;
+    padding: 7px 10px;
+    border-left: 3px solid var(--pwa-danger);
+    border-radius: 6px;
+    background: rgba(179, 57, 46, 0.07);
+    color: var(--pwa-ink);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.pwa-machine-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.pwa-fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+}
+
+.pwa-fieldset legend {
+    float: none;
+    width: auto;
+    padding: 0;
+    margin-bottom: 6px;
+}
+
+.pwa-radio-grid {
+    display: grid;
+    gap: 8px;
+}
+
+.pwa-radio-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pwa-radio-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pwa-radio-tile {
+    position: relative;
+}
+
+.pwa-radio-tile-wide {
+    grid-column: 1 / -1;
+}
+
+.pwa-radio-tile input[type="radio"],
+.pwa-check-tile input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    pointer-events: none;
+}
+
+.pwa-radio-tile label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    margin: 0;
+    border: 1px solid var(--pwa-control-border);
+    border-radius: 10px;
+    background: var(--pwa-paper);
+    color: var(--pwa-ink);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+    user-select: none;
+}
+
+.pwa-radio-tile input[type="radio"]:checked + label {
+    border-color: var(--pwa-ink);
+    background: var(--pwa-ink);
+    color: #fff;
+}
+
+.pwa-radio-tile input[type="radio"]:focus-visible + label,
+.pwa-check-tile input[type="radio"]:focus-visible + label {
+    outline: 2px solid var(--pwa-ink);
+    outline-offset: 2px;
+}
+
+.pwa-checklist-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 6px 0 10px;
+}
+
+.pwa-check-item {
+    padding: 10px 0;
+    border-bottom: 1px dashed var(--pwa-line);
+}
+
+.pwa-check-item:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+.pwa-check-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.pwa-check-label {
+    margin: 0;
+    color: var(--pwa-ink);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.pwa-check-toggle-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr 0.85fr;
+    gap: 6px;
+}
+
+.pwa-check-tile {
+    position: relative;
+}
+
+.pwa-check-tile label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 8px;
+    margin: 0;
+    border: 1px solid var(--pwa-control-border);
+    border-radius: 10px;
+    background: var(--pwa-paper);
+    color: var(--pwa-ink);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+    user-select: none;
+}
+
+.pwa-check-tile.is-ok input[type="radio"]:checked + label {
+    border-color: var(--pwa-success);
+    background: var(--pwa-success);
+    color: #fff;
+}
+
+.pwa-check-tile.is-finding input[type="radio"]:checked + label {
+    border-color: var(--pwa-danger);
+    background: var(--pwa-danger);
+    color: #fff;
+}
+
+.pwa-check-tile.is-empty input[type="radio"]:checked + label {
+    border-color: var(--pwa-ink);
+    background: #E2E6ED;
+    color: var(--pwa-ink);
+}
+
+.pwa-form-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.pwa-inline-action {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+}
+
+.pwa-inline-action .form-control {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.pwa-inline-action .btn {
+    flex: 0 0 auto;
+    min-height: 48px;
 }
