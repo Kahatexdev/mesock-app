@@ -436,7 +436,7 @@ Lalu cocokkan allowlist seperti sekarang.
 - [ ] **Step 7: Verify**
 
 Run: `php spark pwa:icons && php -l app/Filters/KaryawanAreaFilter.php`
-Expected: tiga file PNG dibuat; lint bersih. Lalu buka `http://172.23.36.126/mesock-app/public/cuti/masuk` (tanpa `index.php`).
+Expected: tiga file PNG dibuat; lint bersih. Lalu buka `http://172.23.44.14/mesock-app/public/cuti/masuk` (tanpa `index.php`).
 
 - [ ] **Step 8: Commit**
 
