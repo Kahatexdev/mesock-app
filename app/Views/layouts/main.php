@@ -133,6 +133,10 @@
                     $menu[] = ['url' => 'persetujuan/cuti', 'icon' => 'ni-check-bold', 'label' => 'Persetujuan Cuti'];
                 }
 
+                if (is_super_team() || (auth()->loggedIn() && auth()->user()?->inGroup('staff'))) {
+                    $menu[] = ['url' => 'audit-mc/admin', 'icon' => 'ni-bullet-list-67', 'label' => 'Audit Knitting (MC)'];
+                }
+
                 $currentPath = trim(current_url(true)->getPath(), '/');
                 ?>
 

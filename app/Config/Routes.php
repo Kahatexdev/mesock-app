@@ -53,6 +53,14 @@ $routes->group('', ['filter' => 'session'], static function ($routes) {
         $routes->get('riwayat', 'AuditController::history');
         $routes->get('sesi/(:num)/export', 'AuditController::exportSession/$1');
         $routes->get('export', 'AuditController::exportDate');
+
+        $routes->group('admin', ['filter' => 'auditadmin'], static function ($routes) {
+            $routes->get('/', 'AdminAuditController::index');
+            $routes->post('sesi/(:num)/reopen', 'AdminAuditController::reopen/$1', ['filter' => 'csrf']);
+            $routes->get('config', 'AdminAuditController::config');
+            $routes->post('items/store', 'AdminAuditController::storeItem', ['filter' => 'csrf']);
+            $routes->post('config/save', 'AdminAuditController::saveAreaConfig', ['filter' => 'csrf']);
+        });
     });
 
     $routes->group('persetujuan/cuti', ['filter' => ['session', 'staffaccess']], static function ($routes) {
