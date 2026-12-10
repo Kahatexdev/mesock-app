@@ -54,6 +54,7 @@ $routes->group('', ['filter' => 'session'], static function ($routes) {
         $routes->get('lampiran/(:num)', 'AuditController::attachment/$1');
         $routes->get('sesi/(:num)/export', 'AuditController::exportSession/$1');
         $routes->get('export', 'AuditController::exportDate');
+        $routes->get('summary-export', 'AuditController::exportSummary');
 
         $routes->group('admin', ['filter' => 'auditadmin'], static function ($routes) {
             $routes->get('/', 'AdminAuditController::index');
@@ -61,6 +62,7 @@ $routes->group('', ['filter' => 'session'], static function ($routes) {
             $routes->get('config', 'AdminAuditController::config');
             $routes->post('items/store', 'AdminAuditController::storeItem', ['filter' => 'csrf']);
             $routes->post('config/save', 'AdminAuditController::saveAreaConfig', ['filter' => 'csrf']);
+            $routes->get('summary-export', 'AdminAuditController::exportSummary');
         });
     });
 

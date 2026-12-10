@@ -1,5 +1,6 @@
 <?php
 
+use App\Database\Migrations\AddSummaryFieldsToAuditTables;
 use App\Database\Migrations\CreateAuditKnittingTables;
 use App\Database\Seeds\AuditKnittingSeeder;
 use App\Filters\AuditAdminAccessFilter;
@@ -74,8 +75,10 @@ final class AuditModelsAndFilterTest extends CIUnitTestCase
         $this->forge->createTable('user_profiles', true);
 
         require_once APPPATH . 'Database/Migrations/2026-12-09-000001_CreateAuditKnittingTables.php';
+        require_once APPPATH . 'Database/Migrations/2026-12-10-000001_AddSummaryFieldsToAuditTables.php';
         (new CreateAuditKnittingTables())->up();
         (new AuditKnittingSeeder(new \Config\Database(), $db))->run();
+        (new AddSummaryFieldsToAuditTables())->up();
     }
 
     protected function tearDown(): void

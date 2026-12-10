@@ -15,6 +15,7 @@ $valMachineNo  = (string) (old('machine_no') ?? ($entry['machine_no'] ?? ''));
 $valStatus     = strtoupper((string) (old('machine_status') ?? ($entry['machine_status'] ?? 'RUNNING')));
 $valNeedle     = (string) (old('needle') ?? ($entry['needle'] ?? ''));
 $valType       = strtoupper((string) (old('machine_type') ?? ($entry['machine_type'] ?? '')));
+$valBrand      = (string) (old('machine_brand') ?? ($entry['machine_brand'] ?? ''));
 $valKeterangan = (string) (old('keterangan') ?? ($entry['keterangan'] ?? ''));
 $oldResults    = old('results');
 $hasOldResults = is_array($oldResults);
@@ -142,6 +143,20 @@ $formAction = $isEdit
                 </div>
             </div>
         </fieldset>
+
+        <div class="mt-3 mb-0">
+            <label class="form-label" for="machine_brand">Jenis / Merk Mesin (opsional)</label>
+            <input
+                type="text"
+                name="machine_brand"
+                id="machine_brand"
+                class="form-control pwa-control-contrast"
+                maxlength="50"
+                placeholder="Contoh: Lonati, Rosso"
+                value="<?= esc($valBrand) ?>"
+            >
+            <div class="form-text">Digunakan pada kolom Jenis Mesin laporan Summary Audit Tension.</div>
+        </div>
     </div>
 
     <div class="pwa-checklist-bar">

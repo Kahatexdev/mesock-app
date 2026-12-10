@@ -1,5 +1,6 @@
 <?php
 
+use App\Database\Migrations\AddSummaryFieldsToAuditTables;
 use App\Database\Migrations\CreateAuditKnittingTables;
 use App\Database\Migrations\CreateAuditMachineAttachmentsTable;
 use App\Database\Seeds\AuditKnittingSeeder;
@@ -12,6 +13,8 @@ use CodeIgniter\Database\Forge;
 use CodeIgniter\Test\CIUnitTestCase;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 
 final class AuditExcelExporterTest extends CIUnitTestCase
 {
@@ -45,9 +48,11 @@ final class AuditExcelExporterTest extends CIUnitTestCase
 
         require_once APPPATH . 'Database/Migrations/2026-12-09-000001_CreateAuditKnittingTables.php';
         require_once APPPATH . 'Database/Migrations/2026-12-09-000002_CreateAuditMachineAttachmentsTable.php';
+        require_once APPPATH . 'Database/Migrations/2026-12-10-000001_AddSummaryFieldsToAuditTables.php';
         (new CreateAuditKnittingTables())->up();
         (new CreateAuditMachineAttachmentsTable())->up();
         (new AuditKnittingSeeder(new \Config\Database(), $db))->run();
+        (new AddSummaryFieldsToAuditTables())->up();
 
         $this->sessionModel = new AuditSessionModel();
         $this->configModel  = new AreaChecklistConfigModel();
@@ -243,6 +248,15 @@ final class AuditExcelExporterTest extends CIUnitTestCase
         // Row 5 = machine 2, Row 6 = machine 8 (with '3/40' & finding '0'), Row 7 = machine 1 (S)
         $this->assertSame('8', $sheet2->getCell('A6')->getValue());
         $this->assertSame('x', $sheet2->getCell('D6')->getValue());
+        $this->assertSame(Fill::FILL_SOLID, $sheet2->getStyle('D6')->getFill()->getFillType());
+        $this->assertSame('FFC7CE', $sheet2->getStyle('D6')->getFill()->getStartColor()->getRGB());
+        $this->assertSame('9C0006', $sheet2->getStyle('D6')->getFont()->getColor()->getRGB());
+        $this->assertTrue($sheet2->getStyle('D6')->getFont()->getBold());
+        $this->assertSame(Fill::FILL_NONE, $sheet2->getStyle('D5')->getFill()->getFillType());
+        $this->assertSame(PageSetup::PAPERSIZE_A4, $sheet1->getPageSetup()->getPaperSize());
+        $this->assertSame(PageSetup::PAPERSIZE_A4, $sheet2->getPageSetup()->getPaperSize());
+        $this->assertEqualsWithDelta(0.1, $sheet1->getPageMargins()->getLeft(), 0.001);
+        $this->assertEqualsWithDelta(0.1, $sheet1->getPageMargins()->getRight(), 0.001);
         $this->assertSame('3/40', $sheet2->getCell('L6')->getValue());
         $this->assertSame(DataType::TYPE_STRING, $sheet2->getCell('L6')->getDataType());
 
@@ -457,6 +471,7 @@ final class AuditExcelExporterTest extends CIUnitTestCase
 
         // 2 gambar mesin 1 (PNG + WEBP) + 1 gambar mesin 5 (PNG) = 3 drawing tertanam
         $this->assertCount(3, $photoSheet->getDrawingCollection());
+        $this->assertSame(PageSetup::PAPERSIZE_A4, $photoSheet->getPageSetup()->getPaperSize());
     }
 
     /**
