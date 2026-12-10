@@ -245,23 +245,23 @@ final class AuditExcelExporterTest extends CIUnitTestCase
         $this->assertSame('Yarn Feeder', $sheet2->getCell('N3')->getValue());
         $this->assertContains('S3:S4', $merged2, 'KK7 Keterangan should be at S3:S4');
 
-        // Row 5 = machine 2, Row 6 = machine 8 (with '3/40' & finding '0'), Row 7 = machine 1 (S)
-        $this->assertSame('8', $sheet2->getCell('A6')->getValue());
-        $this->assertSame('x', $sheet2->getCell('D6')->getValue());
-        $this->assertSame(Fill::FILL_SOLID, $sheet2->getStyle('D6')->getFill()->getFillType());
-        $this->assertSame('FFC7CE', $sheet2->getStyle('D6')->getFill()->getStartColor()->getRGB());
-        $this->assertSame('9C0006', $sheet2->getStyle('D6')->getFont()->getColor()->getRGB());
-        $this->assertTrue($sheet2->getStyle('D6')->getFont()->getBold());
-        $this->assertSame(Fill::FILL_NONE, $sheet2->getStyle('D5')->getFill()->getFillType());
+        // Row 5 = machine 1 (S), Row 6 = machine 2, Row 7 = machine 8 (with '3/40' & finding '0')
+        $this->assertSame('1 (S)', $sheet2->getCell('A5')->getValue());
+        $this->assertSame(DataType::TYPE_STRING, $sheet2->getCell('A5')->getDataType());
+        $this->assertSame(Fill::FILL_NONE, $sheet2->getStyle('D6')->getFill()->getFillType());
         $this->assertSame(PageSetup::PAPERSIZE_A4, $sheet1->getPageSetup()->getPaperSize());
         $this->assertSame(PageSetup::PAPERSIZE_A4, $sheet2->getPageSetup()->getPaperSize());
         $this->assertEqualsWithDelta(0.1, $sheet1->getPageMargins()->getLeft(), 0.001);
         $this->assertEqualsWithDelta(0.1, $sheet1->getPageMargins()->getRight(), 0.001);
-        $this->assertSame('3/40', $sheet2->getCell('L6')->getValue());
-        $this->assertSame(DataType::TYPE_STRING, $sheet2->getCell('L6')->getDataType());
 
-        $this->assertSame('1 (S)', $sheet2->getCell('A7')->getValue());
-        $this->assertSame(DataType::TYPE_STRING, $sheet2->getCell('A7')->getDataType());
+        $this->assertSame('8', $sheet2->getCell('A7')->getValue());
+        $this->assertSame('x', $sheet2->getCell('D7')->getValue());
+        $this->assertSame(Fill::FILL_SOLID, $sheet2->getStyle('D7')->getFill()->getFillType());
+        $this->assertSame('FFC7CE', $sheet2->getStyle('D7')->getFill()->getStartColor()->getRGB());
+        $this->assertSame('9C0006', $sheet2->getStyle('D7')->getFont()->getColor()->getRGB());
+        $this->assertTrue($sheet2->getStyle('D7')->getFont()->getBold());
+        $this->assertSame('3/40', $sheet2->getCell('L7')->getValue());
+        $this->assertSame(DataType::TYPE_STRING, $sheet2->getCell('L7')->getDataType());
     }
 
     public function testSubmittedSessionUsesFrozenSnapshotWhenAreaConfigChanges(): void

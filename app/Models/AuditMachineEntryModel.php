@@ -29,7 +29,7 @@ class AuditMachineEntryModel extends Model
 
     /**
      * Ambil entri mesin pada sesi tertentu dengan pengurutan portabel MySQL & SQLite.
-     * Urutan: needle (168 -> 120 -> 144 -> ''), nomor mesin numerik, natural string, lalu id ASC.
+     * Urutan: nomor mesin secara natural (varchar: 1, 2, 2B, 10), needle, lalu id ASC.
      *
      * @return list<array<string, mixed>>
      */
@@ -40,34 +40,31 @@ class AuditMachineEntryModel extends Model
             ->findAll();
 
         $needleWeight = [
-            '168' => 1,
-            '120' => 2,
-            '144' => 3,
+            '120' => 1,
+            '144' => 2,
+            '168' => 3,
             ''    => 4,
         ];
 
         usort($rows, static function (array $a, array $b) use ($needleWeight): int {
-            $needleA = (string) ($a['needle'] ?? '');
-            $needleB = (string) ($b['needle'] ?? '');
+            $mcA = trim((string) ($a['machine_no'] ?? ''));
+            $mcB = trim((string) ($b['machine_no'] ?? ''));
 
-            $weightA = $needleWeight[$needleA] ?? 99;
-            $weightB = $needleWeight[$needleB] ?? 99;
+            $natCmp = strnatcasecmp($mcA, $mcB);
+            if ($natCmp !== 0) {
+                return $natCmp;
+            }
+
+            $strCmp = strcmp($mcA, $mcB);
+            if ($strCmp !== 0) {
+                return $strCmp;
+            }
+
+            $weightA = $needleWeight[(string) ($a['needle'] ?? '')] ?? 99;
+            $weightB = $needleWeight[(string) ($b['needle'] ?? '')] ?? 99;
 
             if ($weightA !== $weightB) {
                 return $weightA <=> $weightB;
-            }
-
-            $mcA = (string) ($a['machine_no'] ?? '');
-            $mcB = (string) ($b['machine_no'] ?? '');
-
-            $numCmp = ((int) $mcA) <=> ((int) $mcB);
-            if ($numCmp !== 0) {
-                return $numCmp;
-            }
-
-            $natCmp = strnatcmp($mcA, $mcB);
-            if ($natCmp !== 0) {
-                return $natCmp;
             }
 
             return ((int) ($a['id'] ?? 0)) <=> ((int) ($b['id'] ?? 0));
