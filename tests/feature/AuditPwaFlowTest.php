@@ -421,21 +421,28 @@ final class AuditPwaFlowTest extends CIUnitTestCase
         $attModel   = new AuditMachineAttachmentModel();
         $results    = $this->buildAllCheckResults('KK1A');
 
-        // 1. 0 lampiran wajib ditolak untuk RUNNING, CO, dan STOP
-        foreach (['RUNNING', 'CO', 'STOP'] as $status) {
+        // 1. 0 lampiran diperbolehkan (opsional) untuk RUNNING, CO, dan STOP
+        foreach (['RUNNING', 'CO', 'STOP'] as $idx => $status) {
             $this->pendingAttachments = [];
-            $resZero = $this->postWithCsrf("audit-mc/sesi/{$sid}/mesin/simpan", [
-                'machine_no'     => '20',
+            $machineNo = (string) (30 + $idx);
+            $resZero   = $this->postWithCsrf("audit-mc/sesi/{$sid}/mesin/simpan", [
+                'machine_no'     => $machineNo,
                 'machine_status' => $status,
                 'needle'         => '168',
                 'machine_type'   => 'PLAIN',
                 'results'        => $status === 'RUNNING' ? $results : [],
+                'after'          => 'session',
             ], ['Referer' => "http://example.com/audit-mc/sesi/{$sid}/mesin"]);
 
             $resZero->assertRedirect();
-            $this->assertStringContainsString('Minimal 1', (string) session()->getFlashdata('error'));
-            $this->assertCount(0, $entryModel->getOrderedForSession($sid));
+            $this->assertNull(session()->getFlashdata('error'));
         }
+        $createdWithoutAtts = $entryModel->getOrderedForSession($sid);
+        $this->assertCount(3, $createdWithoutAtts);
+        foreach ($createdWithoutAtts as $created) {
+            $this->postWithCsrf("audit-mc/sesi/{$sid}/mesin/{$created['id']}/hapus")->assertRedirect();
+        }
+        $this->assertCount(0, $entryModel->getOrderedForSession($sid));
 
         // 2. 4 lampiran ditolak & tidak meninggalkan file di disk
         $this->pendingAttachments = [
@@ -526,20 +533,7 @@ final class AuditPwaFlowTest extends CIUnitTestCase
         // Login kembali sebagai karyawan untuk uji edit & delete
         $this->loginAsKaryawan(105, 'dewi_karyawan', 'Dewi');
 
-        // 6. Hapus semua 3 lampiran pada mode edit tanpa upload pengganti -> ditolak (sisa 0)
-        $resDelAll = $this->postWithCsrf("audit-mc/sesi/{$sid}/mesin/{$entryId}/update", [
-            'machine_no'            => '20',
-            'machine_status'        => 'STOP',
-            'needle'                => '120',
-            'machine_type'          => '',
-            'results'               => [],
-            'delete_attachment_ids' => array_map(static fn (array $a): int => (int) $a['id'], $atts),
-        ], ['Referer' => "http://example.com/audit-mc/sesi/{$sid}/mesin/{$entryId}"]);
-        $resDelAll->assertRedirect();
-        $this->assertStringContainsString('Minimal 1', (string) session()->getFlashdata('error'));
-        $this->assertCount(3, $attModel->getForEntry($entryId));
-
-        // 7. Hapus 2 lampiran lama + upload 1 foto baru -> sisa 2 lampiran, 2 file lama terhapus dari disk
+        // 6. Hapus 2 lampiran lama + upload 1 foto baru -> sisa 2 lampiran, 2 file lama terhapus dari disk
         $removedAbs0 = WRITEPATH . 'uploads/' . $atts[0]['file_path'];
         $removedAbs1 = WRITEPATH . 'uploads/' . $atts[1]['file_path'];
         $keptAbs2    = WRITEPATH . 'uploads/' . $atts[2]['file_path'];
@@ -560,16 +554,27 @@ final class AuditPwaFlowTest extends CIUnitTestCase
         $afterEditAtts = $attModel->getForEntry($entryId);
         $this->assertCount(2, $afterEditAtts);
 
-        // 8. Hapus entri mesin -> baris lampiran & sisa file fisik ikut terhapus
+        // 7. Hapus semua sisa lampiran pada mode edit tanpa upload pengganti -> diperbolehkan (sisa 0)
         $remainingAbsPaths = array_map(
             static fn (array $a): string => WRITEPATH . 'uploads/' . $a['file_path'],
             $afterEditAtts
         );
-        $this->postWithCsrf("audit-mc/sesi/{$sid}/mesin/{$entryId}/hapus")->assertRedirect();
+        $this->postWithCsrf("audit-mc/sesi/{$sid}/mesin/{$entryId}/update", [
+            'machine_no'            => '20',
+            'machine_status'        => 'STOP',
+            'needle'                => '120',
+            'machine_type'          => '',
+            'results'               => [],
+            'delete_attachment_ids' => array_map(static fn (array $a): int => (int) $a['id'], $afterEditAtts),
+        ])->assertRedirect();
         $this->assertCount(0, $attModel->getForEntry($entryId));
         foreach ($remainingAbsPaths as $path) {
             $this->assertFileDoesNotExist($path);
         }
+
+        // 8. Hapus entri mesin berjalan bersih saat lampiran 0
+        $this->postWithCsrf("audit-mc/sesi/{$sid}/mesin/{$entryId}/hapus")->assertRedirect();
+        $this->assertCount(0, $entryModel->getOrderedForSession($sid));
     }
 
     /**

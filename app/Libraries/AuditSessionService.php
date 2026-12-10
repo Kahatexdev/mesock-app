@@ -10,7 +10,7 @@ use App\Models\AuditSessionModel;
 
 class AuditSessionService
 {
-    public const MIN_ATTACHMENTS        = 1;
+    public const MIN_ATTACHMENTS        = 0;
     public const MAX_ATTACHMENTS        = 3;
     public const MAX_ATTACHMENT_BYTES   = 5242880;
     public const ALLOWED_ATTACHMENT_MIMES = [
@@ -586,7 +586,7 @@ class AuditSessionService
 
         $totalCount = $keptCount + $newFileCount;
 
-        if ($totalCount < self::MIN_ATTACHMENTS) {
+        if (self::MIN_ATTACHMENTS > 0 && $totalCount < self::MIN_ATTACHMENTS) {
             throw new \DomainException('Minimal ' . self::MIN_ATTACHMENTS . ' foto atau file lampiran wajib diunggah.');
         }
 

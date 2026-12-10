@@ -384,22 +384,16 @@ final class AuditSessionServiceTest extends CIUnitTestCase
         $sid     = (int) $session['id'];
         $results = $this->buildAllRequiredResults('KK1A');
 
-        // 0 lampiran wajib ditolak untuk RUNNING, CO, maupun STOP
+        // 0 lampiran diperbolehkan (opsional) untuk RUNNING, CO, maupun STOP
         foreach (['RUNNING', 'CO', 'STOP'] as $status) {
-            $caught = false;
-            try {
-                AuditSessionService::validateMachineBeforeUpload($sid, [
-                    'machine_no'     => '10',
-                    'machine_status' => $status,
-                    'needle'         => '168',
-                    'machine_type'   => 'PLAIN',
-                    'results'        => $status === 'RUNNING' ? $results : [],
-                ], 0, [], null, true);
-            } catch (\DomainException $e) {
-                $caught = true;
-                $this->assertStringContainsString('Minimal 1', $e->getMessage());
-            }
-            $this->assertTrue($caught, "Status {$status} must reject 0 attachments");
+            $toDelete = AuditSessionService::validateMachineBeforeUpload($sid, [
+                'machine_no'     => '10',
+                'machine_status' => $status,
+                'needle'         => '168',
+                'machine_type'   => 'PLAIN',
+                'results'        => $status === 'RUNNING' ? $results : [],
+            ], 0, [], null, true);
+            $this->assertSame([], $toDelete);
         }
 
         // > 3 lampiran ditolak
@@ -453,22 +447,6 @@ final class AuditSessionServiceTest extends CIUnitTestCase
         $initial  = $attModel->getForEntry($entryId);
         $this->assertCount(2, $initial);
 
-        // Hapus semua existing tanpa file baru (sisa 0) -> ditolak, file lama tidak terhapus
-        try {
-            AuditSessionService::saveMachineEntry($sid, [
-                'machine_no'     => '12',
-                'machine_status' => 'CO',
-                'needle'         => '144',
-                'machine_type'   => '',
-                'results'        => [],
-            ], 15, $entryId, [], [(int) $initial[0]['id'], (int) $initial[1]['id']], true);
-            $this->fail('Expected DomainException when deleting all attachments without replacement');
-        } catch (\DomainException $e) {
-            $this->assertStringContainsString('Minimal 1', $e->getMessage());
-        }
-        $this->assertFileExists($abs1);
-        $this->assertFileExists($abs2);
-
         // Hapus 1 lama + tambah 1 baru -> sisa 2, file lama ke-1 terhapus dari disk
         AuditSessionService::saveMachineEntry($sid, [
             'machine_no'     => '12',
@@ -485,11 +463,23 @@ final class AuditSessionServiceTest extends CIUnitTestCase
         $this->assertFileExists($abs3);
         $this->assertCount(2, $attModel->getForEntry($entryId));
 
-        // Hapus entri mesin -> sisa file fisik & baris DB ikut terhapus
-        AuditSessionService::deleteMachineEntry($sid, $entryId);
+        // Hapus semua existing tanpa file baru (sisa 0) -> diperbolehkan (opsional), file terhapus dari disk
+        $currentAtts = $attModel->getForEntry($entryId);
+        AuditSessionService::saveMachineEntry($sid, [
+            'machine_no'     => '12',
+            'machine_status' => 'CO',
+            'needle'         => '144',
+            'machine_type'   => '',
+            'results'        => [],
+        ], 15, $entryId, [], array_map(static fn (array $a): int => (int) $a['id'], $currentAtts), true);
+
         $this->assertCount(0, $attModel->getForEntry($entryId));
         $this->assertFileDoesNotExist($abs2);
         $this->assertFileDoesNotExist($abs3);
+
+        // Hapus entri mesin tetap berjalan bersih saat lampiran 0
+        AuditSessionService::deleteMachineEntry($sid, $entryId);
+        $this->assertNull($this->entryModel->find($entryId));
     }
 
     /**

@@ -247,6 +247,13 @@ final class AuditModelsAndFilterTest extends CIUnitTestCase
         ]);
         $entryModel->insert([
             'session_id'     => $session['id'],
+            'machine_no'     => '2B',
+            'machine_status' => 'RUNNING',
+            'needle'         => '120',
+            'machine_type'   => 'PLAIN',
+        ]);
+        $entryModel->insert([
+            'session_id'     => $session['id'],
             'machine_no'     => '2',
             'machine_status' => 'RUNNING',
             'needle'         => '168',
@@ -261,11 +268,12 @@ final class AuditModelsAndFilterTest extends CIUnitTestCase
         );
 
         $this->assertSame([
-            '168:2',
-            '168:10',
-            '120:4',
             '144:1',
+            '168:2',
+            '120:2B',
+            '120:4',
             ':5',
+            '168:10',
         ], $summary);
     }
 
