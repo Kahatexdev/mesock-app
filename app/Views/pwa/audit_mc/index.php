@@ -5,9 +5,10 @@
 <?php
 $areas          = $areas ?? [];
 $recentSessions = $recentSessions ?? [];
-$today          = $today ?? date('Y-m-d');
-$selectedArea   = old('area_code') ?? '';
-$selectedDate   = old('audit_date') ?? $today;
+$today            = $today ?? date('Y-m-d');
+$selectedArea     = old('area_code') ?? '';
+$selectedDate     = old('audit_date') ?? $today;
+$runningMcTotal   = old('running_machine_total') ?? '0';
 ?>
 
 <div class="pwa-identity">
@@ -42,6 +43,12 @@ $selectedDate   = old('audit_date') ?? $today;
             <div class="mb-3">
                 <label class="form-label" for="audit_date">Tanggal Audit</label>
                 <input type="date" name="audit_date" id="audit_date" class="form-control pwa-control-contrast" value="<?= esc($selectedDate) ?>" required>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="running_machine_total">Jumlah MC Jalan (Area Hari Ini)</label>
+                <input type="number" name="running_machine_total" id="running_machine_total" class="form-control pwa-control-contrast" min="0" step="1" inputmode="numeric" value="<?= esc((string) $runningMcTotal) ?>">
+                <div class="form-text">Opsional (default 0). Dipakai menghitung % cakupan audit pada Summary Bulanan.</div>
             </div>
 
             <button type="submit" class="pwa-cta w-100" data-loading-label="Membuka sesi...">Buka / Mulai Audit</button>

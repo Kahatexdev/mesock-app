@@ -4,6 +4,7 @@ namespace App\Controllers\AuditMc;
 
 use App\Controllers\BaseController;
 use App\Libraries\AuditSessionService;
+use App\Libraries\AuditSummaryExporter;
 use App\Models\AreaChecklistConfigModel;
 use App\Models\AreaModel;
 use App\Models\AuditEntryResultModel;
@@ -52,7 +53,8 @@ class AdminAuditController extends BaseController
             $summary['total_findings'] += (int) ($recap['total_temuan'] ?? $recap['findings_count'] ?? 0);
         }
 
-        $exportDate = $filters['date_from'] !== '' ? $filters['date_from'] : date('Y-m-d');
+        $exportDate  = $filters['date_from'] !== '' ? $filters['date_from'] : date('Y-m-d');
+        $exportMonth = $filters['date_from'] !== '' ? substr($filters['date_from'], 0, 7) : date('Y-m');
 
         return view('audit_mc_admin/index', [
             'title'         => 'Audit Knitting (MC)',
@@ -62,7 +64,24 @@ class AdminAuditController extends BaseController
             'findingsRecap' => $findingsRecap,
             'sessions'      => $sessions,
             'exportDate'    => $exportDate,
+            'exportMonth'   => $exportMonth,
         ]);
+    }
+
+    public function exportSummary(): ResponseInterface
+    {
+        try {
+            $payload = AuditSummaryExporter::generateFromFilters($this->request->getGet());
+        } catch (\DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return $this->response
+            ->setStatusCode(200)
+            ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $payload['filename'] . '"')
+            ->setHeader('Cache-Control', 'max-age=0')
+            ->setBody($payload['binary']);
     }
 
     public function reopen(int $id): ResponseInterface

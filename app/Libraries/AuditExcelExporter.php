@@ -12,6 +12,7 @@ use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\MemoryDrawing;
+use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -62,6 +63,7 @@ class AuditExcelExporter
             $sheet->setTitle('Audit Knitting');
             $sheet->setCellValueExplicit('A1', 'AUDIT KNITTING', DataType::TYPE_STRING);
             $sheet->setCellValueExplicit('A2', 'Tidak ada data sesi audit.', DataType::TYPE_STRING);
+            self::applyA4LandscapePageSetup($sheet);
 
             return $spreadsheet;
         }
@@ -146,6 +148,7 @@ class AuditExcelExporter
         $lastDataRow = self::writeDataRows($sheet, $columns, $entries, $resultMap, $lastCol, $lastColIndex);
         self::applyTableBordersAndWidths($sheet, $columns, $lastCol, $lastColIndex, $lastDataRow);
         self::writeFooterNotes($sheet, (string) ($session['notes'] ?? ''), $lastDataRow);
+        self::applyA4LandscapePageSetup($sheet);
 
         return $entries;
     }
@@ -294,6 +297,16 @@ class AuditExcelExporter
                 }
 
                 $sheet->setCellValueExplicit("{$colLetter}{$rowNum}", $cellVal, DataType::TYPE_STRING);
+
+                if ($cellVal === 'x') {
+                    $sheet->getStyle("{$colLetter}{$rowNum}")->applyFromArray([
+                        'font' => ['bold' => true, 'color' => ['rgb' => '9C0006']],
+                        'fill' => [
+                            'fillType'   => Fill::FILL_SOLID,
+                            'startColor' => ['rgb' => 'FFC7CE'],
+                        ],
+                    ]);
+                }
             }
 
             $sheet->setCellValueExplicit("{$lastCol}{$rowNum}", (string) ($entry['keterangan'] ?? ''), DataType::TYPE_STRING);
@@ -635,6 +648,29 @@ class AuditExcelExporter
         $sheet->getColumnDimension('F')->setWidth(28);
         $sheet->getColumnDimension('G')->setWidth(28);
         $sheet->getColumnDimension('H')->setWidth(28);
+        self::applyA4LandscapePageSetup($sheet);
+    }
+
+    /**
+     * Terapkan ukuran kertas A4 Landscape & fit 1 halaman lebar pada worksheet export.
+     */
+    public static function applyA4LandscapePageSetup(Worksheet $sheet): void
+    {
+        $pageSetup = $sheet->getPageSetup();
+        $pageSetup->setPaperSize(PageSetup::PAPERSIZE_A4);
+        $pageSetup->setOrientation(PageSetup::ORIENTATION_LANDSCAPE);
+        $pageSetup->setFitToPage(true);
+        $pageSetup->setFitToWidth(1);
+        $pageSetup->setFitToHeight(0);
+        $pageSetup->setHorizontalCentered(true);
+
+        $margins = $sheet->getPageMargins();
+        $margins->setTop(0.1);
+        $margins->setBottom(0.1);
+        $margins->setLeft(0.1);
+        $margins->setRight(0.1);
+        $margins->setHeader(0.0);
+        $margins->setFooter(0.0);
     }
 
     /**
