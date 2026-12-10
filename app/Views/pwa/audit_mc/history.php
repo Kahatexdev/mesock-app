@@ -5,8 +5,9 @@
 <?php
 $areas      = $areas ?? [];
 $sessions   = $sessions ?? [];
-$filters    = $filters ?? ['area_code' => '', 'status' => '', 'date_from' => '', 'date_to' => ''];
-$exportDate = $exportDate ?? date('Y-m-d');
+$filters     = $filters ?? ['area_code' => '', 'status' => '', 'date_from' => '', 'date_to' => ''];
+$exportDate  = $exportDate ?? date('Y-m-d');
+$exportMonth = $exportMonth ?? date('Y-m');
 ?>
 
 <div class="pwa-identity">
@@ -22,6 +23,39 @@ $exportDate = $exportDate ?? date('Y-m-d');
             <input type="date" name="date" id="export_date" class="form-control pwa-control-contrast" value="<?= esc($exportDate) ?>" required>
             <button type="submit" class="btn pwa-btn-primary">Download .xlsx</button>
         </div>
+    </form>
+</div>
+
+<div class="pwa-card">
+    <h2>Export Summary Audit Tension (Bulanan .xlsx)</h2>
+    <form action="<?= site_url('audit-mc/summary-export') ?>" method="get" class="pwa-form">
+        <div class="row g-2 mb-2">
+            <div class="col-12">
+                <label class="form-label" for="summary_month">Bulan Laporan</label>
+                <input type="month" name="month" id="summary_month" class="form-control pwa-control-contrast" value="<?= esc($exportMonth) ?>" required>
+            </div>
+            <div class="col-6">
+                <label class="form-label" for="summary_area">Area</label>
+                <select name="area_code" id="summary_area" class="form-select pwa-control-contrast">
+                    <option value="">Semua area</option>
+                    <?php foreach ($areas as $area) : ?>
+                        <?php $code = (string) ($area['code'] ?? ''); ?>
+                        <option value="<?= esc($code) ?>" <?= ($filters['area_code'] ?? '') === $code ? 'selected' : '' ?>>
+                            <?= esc($code) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="col-6">
+                <label class="form-label" for="summary_status">Status Sesi</label>
+                <select name="status" id="summary_status" class="form-select pwa-control-contrast">
+                    <option value="">Semua status</option>
+                    <option value="SUBMITTED" <?= ($filters['status'] ?? '') === 'SUBMITTED' ? 'selected' : '' ?>>SUBMITTED</option>
+                    <option value="DRAFT" <?= ($filters['status'] ?? '') === 'DRAFT' ? 'selected' : '' ?>>DRAFT</option>
+                </select>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-outline-secondary pwa-btn-contrast w-100">Download Summary Bulanan (.xlsx)</button>
     </form>
 </div>
 

@@ -5,6 +5,7 @@ namespace App\Controllers\AuditMc;
 use App\Controllers\BaseController;
 use App\Libraries\AuditExcelExporter;
 use App\Libraries\AuditSessionService;
+use App\Libraries\AuditSummaryExporter;
 use App\Libraries\CurrentEmployee;
 use App\Models\AreaChecklistConfigModel;
 use App\Models\AuditEntryResultModel;
@@ -46,11 +47,25 @@ class AuditController extends BaseController
             return redirect()->back()->withInput()->with('error', 'Tanggal audit tidak valid.');
         }
 
+        $rawRunningTotal = trim((string) ($this->request->getPost('running_machine_total') ?? '0'));
+        if ($rawRunningTotal === '') {
+            $rawRunningTotal = '0';
+        }
+        if (preg_match('/^\d+$/', $rawRunningTotal) !== 1) {
+            return redirect()->back()->withInput()->with('error', 'Jumlah MC Jalan harus berupa angka bulat >= 0.');
+        }
+
         $employee    = (new CurrentEmployee())->get();
         $userId      = auth()->id() !== null ? (int) auth()->id() : null;
         $auditorName = $this->resolveAuditorName($employee);
 
-        $session = (new AuditSessionModel())->findOrCreateDraft($areaCode, $auditDate, $userId, $auditorName);
+        $session = (new AuditSessionModel())->findOrCreateDraft(
+            $areaCode,
+            $auditDate,
+            $userId,
+            $auditorName,
+            (int) $rawRunningTotal
+        );
 
         return redirect()->to('/audit-mc/sesi/' . (int) $session['id']);
     }
@@ -83,15 +98,26 @@ class AuditController extends BaseController
     public function saveNotes(int $id): ResponseInterface
     {
         $this->requireSession($id);
-        $notes = (string) ($this->request->getPost('notes') ?? '');
+        $notes           = (string) ($this->request->getPost('notes') ?? '');
+        $rawRunningTotal = $this->request->getPost('running_machine_total');
+        $runningTotal    = null;
+
+        if ($rawRunningTotal !== null) {
+            $trimmed = trim((string) $rawRunningTotal);
+            $trimmed = $trimmed === '' ? '0' : $trimmed;
+            if (preg_match('/^\d+$/', $trimmed) !== 1) {
+                return redirect()->back()->withInput()->with('error', 'Jumlah MC Jalan harus berupa angka bulat >= 0.');
+            }
+            $runningTotal = (int) $trimmed;
+        }
 
         try {
-            AuditSessionService::updateSessionNotes($id, $notes);
+            AuditSessionService::updateSessionNotes($id, $notes, $runningTotal);
         } catch (\DomainException $e) {
             return redirect()->back()->withInput()->with('error', $e->getMessage());
         }
 
-        return redirect()->to('/audit-mc/sesi/' . $id)->with('success', 'Catatan sesi berhasil disimpan.');
+        return redirect()->to('/audit-mc/sesi/' . $id)->with('success', 'Informasi dan catatan sesi berhasil disimpan.');
     }
 
     public function submit(int $id): ResponseInterface
@@ -216,12 +242,13 @@ class AuditController extends BaseController
         }
 
         return view('pwa/audit_mc/history', [
-            'title'      => 'Riwayat Audit MC',
-            'employee'   => (new CurrentEmployee())->get(),
-            'areas'      => (new AreaChecklistConfigModel())->getConfiguredAreas(),
-            'sessions'   => (new AuditSessionModel())->getFilteredSessions($filters, 100),
-            'filters'    => $filters,
-            'exportDate' => $exportDate,
+            'title'       => 'Riwayat Audit MC',
+            'employee'    => (new CurrentEmployee())->get(),
+            'areas'       => (new AreaChecklistConfigModel())->getConfiguredAreas(),
+            'sessions'    => (new AuditSessionModel())->getFilteredSessions($filters, 100),
+            'filters'     => $filters,
+            'exportDate'  => $exportDate,
+            'exportMonth' => date('Y-m'),
         ]);
     }
 
@@ -267,6 +294,17 @@ class AuditController extends BaseController
         return $this->buildXlsxDownloadResponse($binary, $filename);
     }
 
+    public function exportSummary(): ResponseInterface
+    {
+        try {
+            $payload = AuditSummaryExporter::generateFromFilters($this->request->getGet());
+        } catch (\DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return $this->buildXlsxDownloadResponse($payload['binary'], $payload['filename']);
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -296,7 +334,7 @@ class AuditController extends BaseController
     }
 
     /**
-     * @return array{machine_no: string, machine_status: string, needle: string, machine_type: string, keterangan: string, results: array<int|string, mixed>}
+     * @return array{machine_no: string, machine_status: string, needle: string, machine_type: string, machine_brand: string, keterangan: string, results: array<int|string, mixed>}
      */
     private function extractMachineInput(): array
     {
@@ -307,6 +345,7 @@ class AuditController extends BaseController
             'machine_status' => (string) ($this->request->getPost('machine_status') ?? ''),
             'needle'         => (string) ($this->request->getPost('needle') ?? ''),
             'machine_type'   => (string) ($this->request->getPost('machine_type') ?? ''),
+            'machine_brand'  => (string) ($this->request->getPost('machine_brand') ?? ''),
             'keterangan'     => (string) ($this->request->getPost('keterangan') ?? ''),
             'results'        => is_array($results) ? $results : [],
         ];

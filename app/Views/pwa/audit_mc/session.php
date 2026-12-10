@@ -22,6 +22,7 @@ $sessionId    = (int) ($session['id'] ?? 0);
             <span class="pwa-muted">
                 <?= esc(leave_date_id((string) ($session['audit_date'] ?? ''))) ?>
                 &middot; Auditor: <?= esc($session['auditor_name'] ?? 'Auditor') ?>
+                &middot; MC Jalan: <?= (int) ($session['running_machine_total'] ?? 0) ?>
             </span>
         </div>
         <span class="pwa-audit-badge <?= $isDraft ? 'is-draft' : 'is-submitted' ?>"><?= esc($status) ?></span>
@@ -92,7 +93,7 @@ $sessionId    = (int) ($session['id'] ?? 0);
                         <strong class="pwa-machine-title">No Mc <?= esc($entry['machine_no']) ?></strong>
                         <span class="pwa-list-meta">
                             Jarum <?= $entry['needle'] !== '' ? esc($entry['needle']) : '-' ?>
-                            &middot; Jenis <?= $entry['machine_type'] !== '' ? esc($entry['machine_type']) : '-' ?>
+                            &middot; Jenis <?= $entry['machine_type'] !== '' ? esc($entry['machine_type']) : '-' ?><?= ! empty($entry['machine_brand']) ? ' &middot; ' . esc($entry['machine_brand']) : '' ?>
                         </span>
                     </div>
                     <span class="badge <?= $statusBadgeClass ?>"><?= esc($mcStatus) ?></span>
@@ -154,18 +155,23 @@ $sessionId    = (int) ($session['id'] ?? 0);
 <?php endif; ?>
 
 <div class="pwa-card">
-    <h2>Catatan / Note Sesi</h2>
+    <h2>Informasi &amp; Catatan Sesi</h2>
 
     <?php if ($isDraft) : ?>
         <form action="<?= site_url('audit-mc/sesi/' . $sessionId . '/catatan') ?>" method="post" class="pwa-form">
             <?= csrf_field() ?>
             <div class="mb-2">
-                <label class="form-label" for="session_notes">Catatan tambahan (muncul di footer Note Excel)</label>
+                <label class="form-label" for="running_machine_total">Jumlah MC Jalan (default 0)</label>
+                <input type="number" name="running_machine_total" id="running_machine_total" class="form-control pwa-control-contrast" min="0" step="1" inputmode="numeric" value="<?= esc((string) (old('running_machine_total') ?? (int) ($session['running_machine_total'] ?? 0))) ?>">
+            </div>
+            <div class="mb-2">
+                <label class="form-label" for="session_notes">Catatan tambahan (muncul di footer Note &amp; Summary Excel)</label>
                 <textarea name="notes" id="session_notes" class="form-control pwa-control-contrast" rows="3" placeholder="Tulis catatan area bila ada..."><?= esc(old('notes') ?? ($session['notes'] ?? '')) ?></textarea>
             </div>
-            <button type="submit" class="btn btn-outline-secondary pwa-btn-contrast w-100">Simpan Catatan</button>
+            <button type="submit" class="btn btn-outline-secondary pwa-btn-contrast w-100">Simpan Info &amp; Catatan</button>
         </form>
     <?php else : ?>
+        <p class="mb-1 pwa-muted">Jumlah MC Jalan: <strong><?= (int) ($session['running_machine_total'] ?? 0) ?></strong></p>
         <p class="mb-0 pwa-muted"><?= ! empty($session['notes']) ? nl2br(esc($session['notes'])) : 'Tidak ada catatan tambahan.' ?></p>
     <?php endif; ?>
 </div>

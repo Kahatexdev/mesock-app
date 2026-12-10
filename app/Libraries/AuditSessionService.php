@@ -155,6 +155,7 @@ class AuditSessionService
                 'machine_status' => $machineData['machine_status'],
                 'needle'         => $machineData['needle'],
                 'machine_type'   => $machineData['machine_type'],
+                'machine_brand'  => $machineData['machine_brand'],
                 'keterangan'     => $machineData['keterangan'],
             ];
 
@@ -273,16 +274,24 @@ class AuditSessionService
     }
 
     /**
-     * Perbarui catatan sesi ketika sesi masih berstatus DRAFT.
+     * Perbarui catatan dan jumlah MC jalan sesi ketika sesi masih berstatus DRAFT.
      */
-    public static function updateSessionNotes(int $sessionId, string $notes): void
+    public static function updateSessionNotes(int $sessionId, string $notes, ?int $runningMachineTotal = null): void
     {
         $sessionModel = new AuditSessionModel();
         self::requireEditableSession($sessionModel, $sessionId);
 
-        $sessionModel->update($sessionId, [
-            'notes' => trim($notes),
-        ]);
+        $payload = ['notes' => trim($notes)];
+
+        if ($runningMachineTotal !== null) {
+            if ($runningMachineTotal < 0) {
+                throw new \DomainException('Jumlah MC Jalan tidak boleh kurang dari 0.');
+            }
+
+            $payload['running_machine_total'] = $runningMachineTotal;
+        }
+
+        $sessionModel->update($sessionId, $payload);
     }
 
     /**
@@ -385,7 +394,7 @@ class AuditSessionService
 
     /**
      * @param array<string, mixed> $input
-     * @return array{machine_no: string, machine_status: string, needle: string, machine_type: string, keterangan: ?string}
+     * @return array{machine_no: string, machine_status: string, needle: string, machine_type: string, machine_brand: ?string, keterangan: ?string}
      */
     private static function validateMachineInput(array $input): array
     {
@@ -421,6 +430,11 @@ class AuditSessionService
             }
         }
 
+        $machineBrand = trim((string) ($input['machine_brand'] ?? ''));
+        if (mb_strlen($machineBrand) > 50) {
+            throw new \DomainException('Jenis mesin maksimal 50 karakter.');
+        }
+
         $keterangan = trim((string) ($input['keterangan'] ?? ''));
 
         return [
@@ -428,6 +442,7 @@ class AuditSessionService
             'machine_status' => $machineStatus,
             'needle'         => $needle,
             'machine_type'   => $machineType,
+            'machine_brand'  => $machineBrand !== '' ? $machineBrand : null,
             'keterangan'     => $keterangan !== '' ? $keterangan : null,
         ];
     }

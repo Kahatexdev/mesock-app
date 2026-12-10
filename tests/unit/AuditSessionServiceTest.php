@@ -1,5 +1,6 @@
 <?php
 
+use App\Database\Migrations\AddSummaryFieldsToAuditTables;
 use App\Database\Migrations\CreateAuditKnittingTables;
 use App\Database\Migrations\CreateAuditMachineAttachmentsTable;
 use App\Database\Seeds\AuditKnittingSeeder;
@@ -47,9 +48,11 @@ final class AuditSessionServiceTest extends CIUnitTestCase
 
         require_once APPPATH . 'Database/Migrations/2026-12-09-000001_CreateAuditKnittingTables.php';
         require_once APPPATH . 'Database/Migrations/2026-12-09-000002_CreateAuditMachineAttachmentsTable.php';
+        require_once APPPATH . 'Database/Migrations/2026-12-10-000001_AddSummaryFieldsToAuditTables.php';
         (new CreateAuditKnittingTables())->up();
         (new CreateAuditMachineAttachmentsTable())->up();
         (new AuditKnittingSeeder(new \Config\Database(), $db))->run();
+        (new AddSummaryFieldsToAuditTables())->up();
 
         $this->sessionModel = new AuditSessionModel();
         $this->entryModel   = new AuditMachineEntryModel();

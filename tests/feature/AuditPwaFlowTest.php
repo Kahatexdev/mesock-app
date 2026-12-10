@@ -1,5 +1,6 @@
 <?php
 
+use App\Database\Migrations\AddSummaryFieldsToAuditTables;
 use App\Database\Migrations\CreateAuditKnittingTables;
 use App\Database\Migrations\CreateAuditMachineAttachmentsTable;
 use App\Database\Seeds\AuditKnittingSeeder;
@@ -49,9 +50,11 @@ final class AuditPwaFlowTest extends CIUnitTestCase
 
         require_once APPPATH . 'Database/Migrations/2026-12-09-000001_CreateAuditKnittingTables.php';
         require_once APPPATH . 'Database/Migrations/2026-12-09-000002_CreateAuditMachineAttachmentsTable.php';
+        require_once APPPATH . 'Database/Migrations/2026-12-10-000001_AddSummaryFieldsToAuditTables.php';
         (new CreateAuditKnittingTables())->up();
         (new CreateAuditMachineAttachmentsTable())->up();
         (new AuditKnittingSeeder(new \Config\Database(), $db))->run();
+        (new AddSummaryFieldsToAuditTables())->up();
 
         $this->testSession        = [];
         $this->pendingAttachments = [];
@@ -168,6 +171,7 @@ final class AuditPwaFlowTest extends CIUnitTestCase
             'machine_status' => 'RUNNING',
             'needle'         => '168',
             'machine_type'   => 'PLAIN',
+            'machine_brand'  => 'Lonati',
             'keterangan'     => 'Normal',
             'results'        => $results,
             'after'          => 'next',
@@ -182,6 +186,7 @@ final class AuditPwaFlowTest extends CIUnitTestCase
         $this->assertSame('1', $entries[0]['machine_no']);
         $this->assertSame('168', $entries[0]['needle']);
         $this->assertSame('PLAIN', $entries[0]['machine_type']);
+        $this->assertSame('Lonati', $entries[0]['machine_brand']);
 
         // 2. Duplikat (1, 168, PLAIN) ditolak dengan flash error & redirect
         $this->pendingAttachments = [$this->makeFakePngUpload('dup.png')];
@@ -378,6 +383,20 @@ final class AuditPwaFlowTest extends CIUnitTestCase
             ->get('audit-mc/export?date=2099-01-01');
         $emptyExport->assertRedirect();
         $this->assertSame('Belum ada sesi audit pada tanggal tersebut.', session()->getFlashdata('error'));
+
+        // Export Summary Bulanan (SUMARRY AUDIT TENSION) dari PWA oleh karyawan
+        $this->postWithCsrf("audit-mc/sesi/{$sid1}/catatan", [
+            'running_machine_total' => '285',
+            'notes'                 => 'Catatan summary',
+        ])->assertRedirect();
+
+        $summaryRes = $this->get('audit-mc/summary-export?month=2026-12');
+        $summaryRes->assertStatus(200);
+        $this->assertStringContainsString(
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            $summaryRes->response()->getHeaderLine('Content-Type')
+        );
+        $this->assertStringStartsWith('PK', $summaryRes->response()->getBody());
 
         // Staff tanpa row di employees tetap bisa akses & download .xlsx
         $this->mockAuthUser($this->makeFakeUser(205, ['staff'], 'staff_tanpa_profil'));

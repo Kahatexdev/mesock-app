@@ -1,5 +1,6 @@
 <?php
 
+use App\Database\Migrations\AddSummaryFieldsToAuditTables;
 use App\Database\Migrations\CreateAuditKnittingTables;
 use App\Database\Seeds\AuditKnittingSeeder;
 use App\Libraries\AuditSessionService;
@@ -40,8 +41,10 @@ final class AuditAdminTest extends CIUnitTestCase
         $this->createSupportingTables();
 
         require_once APPPATH . 'Database/Migrations/2026-12-09-000001_CreateAuditKnittingTables.php';
+        require_once APPPATH . 'Database/Migrations/2026-12-10-000001_AddSummaryFieldsToAuditTables.php';
         (new CreateAuditKnittingTables())->up();
         (new AuditKnittingSeeder(new \Config\Database(), $db))->run();
+        (new AddSummaryFieldsToAuditTables())->up();
 
         $this->testSession = [];
         $this->withSession($this->testSession);
@@ -345,6 +348,37 @@ final class AuditAdminTest extends CIUnitTestCase
         $newDraftColumns = AuditSessionService::resolveColumnsForSession($newDraft);
         $this->assertContains('KEBERSIHAN_JARUM', array_column($newDraftColumns, 'code'));
         $this->assertNotContains('SENSOR_KAKI', array_column($newDraftColumns, 'code'));
+    }
+
+    public function testAdminSummaryExportEnforcesAccessControlAndGeneratesMonthlyWorkbook(): void
+    {
+        $sessionModel = new AuditSessionModel();
+        $s1           = $sessionModel->findOrCreateDraft('KK1A', '2026-12-09', 101, 'Budi', 120);
+        AuditSessionService::saveMachineEntry((int) $s1['id'], [
+            'machine_no'     => '1',
+            'machine_status' => 'CO',
+            'needle'         => '168',
+            'machine_type'   => '',
+            'machine_brand'  => 'Lonati',
+            'results'        => [],
+        ], 101);
+        AuditSessionService::submitSession((int) $s1['id'], 101);
+
+        // Karyawan biasa diblokir dari /audit-mc/admin/summary-export
+        $this->loginAsKaryawan(101, 'budi_karyawan', 'Budi');
+        $blocked = $this->get('audit-mc/admin/summary-export?month=2026-12');
+        $blocked->assertRedirect();
+        $this->assertStringEndsWith('/cuti', $blocked->response()->getHeaderLine('Location'));
+
+        // Staff berhasil mengunduh summary bulanan
+        $this->mockAuthUser($this->makeFakeUser(201, ['staff'], 'staff_qc'));
+        $ok = $this->get('audit-mc/admin/summary-export?month=2026-12&status=SUBMITTED');
+        $ok->assertStatus(200);
+        $this->assertStringContainsString(
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            $ok->response()->getHeaderLine('Content-Type')
+        );
+        $this->assertStringStartsWith('PK', $ok->response()->getBody());
     }
 
     /**

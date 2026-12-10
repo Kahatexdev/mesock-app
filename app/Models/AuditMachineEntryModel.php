@@ -17,6 +17,7 @@ class AuditMachineEntryModel extends Model
         'machine_status',
         'needle',
         'machine_type',
+        'machine_brand',
         'keterangan',
         'created_by_user_id',
     ];

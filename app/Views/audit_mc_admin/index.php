@@ -138,20 +138,56 @@
 
     <div class="cuti-card">
         <div class="cuti-card-header">
-            <h2 class="cuti-card-title">Export Harian (.xlsx Multi-Sheet)</h2>
+            <h2 class="cuti-card-title">Export Harian &amp; Summary Bulanan (.xlsx)</h2>
         </div>
         <div class="cuti-card-body">
-            <form method="get" action="<?= site_url('audit-mc/export') ?>" class="row g-2 align-items-end">
-                <div class="col-12 col-sm-4 col-md-3">
-                    <label for="bulkExportDate" class="cuti-form-label">Tanggal Audit</label>
-                    <input type="date" name="date" id="bulkExportDate" class="form-control audit-admin-control" value="<?= esc($exportDate) ?>" required>
+            <div class="row g-3">
+                <div class="col-12 col-lg-5">
+                    <form method="get" action="<?= site_url('audit-mc/export') ?>" class="row g-2 align-items-end">
+                        <div class="col-12 col-sm-7">
+                            <label for="bulkExportDate" class="cuti-form-label">Export Harian (Multi-Sheet per Tanggal)</label>
+                            <input type="date" name="date" id="bulkExportDate" class="form-control audit-admin-control" value="<?= esc($exportDate) ?>" required>
+                        </div>
+                        <div class="col-12 col-sm-auto">
+                            <button type="submit" class="cuti-btn-ink audit-admin-btn">
+                                <i class="ni ni-cloud-download-95" aria-hidden="true"></i> Export .xlsx
+                            </button>
+                        </div>
+                    </form>
                 </div>
-                <div class="col-12 col-sm-auto">
-                    <button type="submit" class="cuti-btn-ink audit-admin-btn">
-                        <i class="ni ni-cloud-download-95" aria-hidden="true"></i> Export .xlsx per Tanggal
-                    </button>
+                <div class="col-12 col-lg-7">
+                    <form method="get" action="<?= site_url('audit-mc/admin/summary-export') ?>" class="row g-2 align-items-end">
+                        <div class="col-6 col-sm-3">
+                            <label for="adminSummaryMonth" class="cuti-form-label">Summary Bulan</label>
+                            <input type="month" name="month" id="adminSummaryMonth" class="form-control audit-admin-control" value="<?= esc($exportMonth ?? date('Y-m')) ?>" required>
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <label for="adminSummaryArea" class="cuti-form-label">Area</label>
+                            <select name="area_code" id="adminSummaryArea" class="form-select audit-admin-control">
+                                <option value="">Semua Area</option>
+                                <?php foreach ($areas as $areaCode) : ?>
+                                    <option value="<?= esc($areaCode) ?>" <?= ($filters['area_code'] ?? '') === $areaCode ? 'selected' : '' ?>>
+                                        <?= esc($areaCode) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <label for="adminSummaryStatus" class="cuti-form-label">Status</label>
+                            <select name="status" id="adminSummaryStatus" class="form-select audit-admin-control">
+                                <option value="">Semua Status</option>
+                                <option value="SUBMITTED" <?= ($filters['status'] ?? '') === 'SUBMITTED' ? 'selected' : '' ?>>SUBMITTED</option>
+                                <option value="DRAFT" <?= ($filters['status'] ?? '') === 'DRAFT' ? 'selected' : '' ?>>DRAFT</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-sm-auto">
+                            <button type="submit" class="cuti-btn-outline audit-admin-btn">
+                                <i class="ni ni-chart-bar-32" aria-hidden="true"></i> Export Summary
+                            </button>
+                        </div>
+                    </form>
                 </div>
-            </form>
+            </div>
         </div>
     </div>
 
@@ -207,6 +243,7 @@
                         <th>Area</th>
                         <th>Tanggal</th>
                         <th>Auditor</th>
+                        <th>MC Jalan</th>
                         <th>Total Mesin (RUN / CO / STOP)</th>
                         <th class="text-end">Temuan (x)</th>
                         <th>Status</th>
@@ -216,7 +253,7 @@
                 <tbody>
                     <?php if (empty($sessions)) : ?>
                         <tr>
-                            <td colspan="7" class="text-center py-4" style="color: var(--cuti-muted);">
+                            <td colspan="8" class="text-center py-4" style="color: var(--cuti-muted);">
                                 Belum ada sesi audit yang sesuai filter.
                             </td>
                         </tr>
@@ -231,6 +268,7 @@
                                 <td class="fw-bold"><?= esc($session['area_code'] ?? '') ?></td>
                                 <td><?= esc($session['audit_date'] ?? '') ?></td>
                                 <td><?= esc($session['auditor_name'] ?? '-') ?></td>
+                                <td><?= (int) ($session['running_machine_total'] ?? 0) ?></td>
                                 <td>
                                     <strong><?= (int) ($session['machine_count'] ?? 0) ?></strong>
                                     <span style="color: var(--cuti-muted); font-size: 0.78rem;">
