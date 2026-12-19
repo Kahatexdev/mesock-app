@@ -22,8 +22,8 @@ class AuditSessionService
     ];
 
     private const ALLOWED_STATUSES = ['RUNNING', 'CO', 'STOP'];
-    private const ALLOWED_NEEDLES  = ['120', '144', '168'];
-    private const ALLOWED_TYPES    = ['PLAIN', 'TERRY'];
+    private const ALLOWED_NEEDLES  = ['96', '108', '120', '144', '168'];
+    private const ALLOWED_TYPES    = ['PLAIN', 'TERRY', 'KOSONG'];
 
     /**
      * Ambil daftar kolom parameter untuk suatu sesi.

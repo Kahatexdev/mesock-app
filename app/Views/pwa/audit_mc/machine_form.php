@@ -83,7 +83,7 @@ $formAction = $isEdit
         <fieldset class="pwa-fieldset mb-3">
             <legend class="form-label">Jarum <span id="needleReqPill" class="pwa-req-pill <?= $isNonRunning ? '' : 'is-required' ?>"><?= $isNonRunning ? 'Opsional' : 'Wajib' ?></span></legend>
             <div class="pwa-radio-grid pwa-radio-grid-3">
-                <?php foreach (['120', '144', '168'] as $needleOpt) : ?>
+                <?php foreach (['96', '108', '120', '144', '168'] as $needleOpt) : ?>
                     <div class="pwa-radio-tile">
                         <input
                             type="radio"
@@ -130,6 +130,16 @@ $formAction = $isEdit
                         <?= $valType === 'TERRY' ? 'checked' : '' ?>
                     >
                     <label for="type_TERRY">Terry</label>
+                </div>
+                <div class="pwa-radio-tile">
+                    <input
+                        type="radio"
+                        name="machine_type"
+                        id="type_KOSONG"
+                        value="KOSONG"
+                        <?= $valType === 'KOSONG' ? 'checked' : '' ?>
+                    >
+                    <label for="type_KOSONG">Kosong</label>
                 </div>
                 <div class="pwa-radio-tile pwa-radio-tile-wide js-optional-tile <?= $isNonRunning ? '' : 'd-none' ?>">
                     <input
