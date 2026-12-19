@@ -145,9 +145,32 @@ class AuditExcelExporter
 
         self::writeTitleAndMeta($sheet, $session, $lastCol);
         self::writeHeaders($sheet, $columns, $lastCol, $lastColIndex);
-        $lastDataRow = self::writeDataRows($sheet, $columns, $entries, $resultMap, $lastCol, $lastColIndex);
-        self::applyTableBordersAndWidths($sheet, $columns, $lastCol, $lastColIndex, $lastDataRow);
-        self::writeFooterNotes($sheet, (string) ($session['notes'] ?? ''), $lastDataRow);
+
+        $dataResult = self::writeDataRows(
+            $sheet,
+            $columns,
+            $entries,
+            $resultMap,
+            $lastCol,
+            $lastColIndex
+        );
+
+        // [DIUBAH] Ambil lastRow dari array.
+        self::applyTableBordersAndWidths(
+            $sheet,
+            $columns,
+            $lastCol,
+            $lastColIndex,
+            $dataResult['lastRow']
+        );
+
+        // [DIUBAH] Kirim data rekap ke footer.
+        self::writeFooterNotes(
+            $sheet,
+            (string) ($session['notes'] ?? ''),
+            $dataResult['lastRow'],
+            $dataResult
+        );
         self::applyA4LandscapePageSetup($sheet);
 
         return $entries;
@@ -259,9 +282,20 @@ class AuditExcelExporter
         array $resultMap,
         string $lastCol,
         int $lastColIndex
-    ): int {
+    ): array {
+
+        // [BARU] Variabel penghitung mesin
+        $totalMesinBagus      = 0;
+        $totalMesinBermasalah = 0;
+
         if ($entries === []) {
-            return 4;
+            // [DIUBAH] Sebelumnya return 4
+            return [
+                'lastRow'          => 4,
+                'total_mesin'      => 0,
+                'mesin_bagus'      => 0,
+                'mesin_bermasalah' => 0,
+            ];
         }
 
         $rowNum          = 5;
@@ -272,6 +306,8 @@ class AuditExcelExporter
 
             $entryId      = (int) ($entry['id'] ?? 0);
             $entryResults = $resultMap[$entryId] ?? [];
+            $allV = count($columns) > 0;
+            $hasX = false;  //Pengecekan apakah mesin memiliki X
 
             foreach ($columns as $offset => $col) {
                 $colLetter = Coordinate::stringFromColumnIndex(4 + $offset);
@@ -298,7 +334,20 @@ class AuditExcelExporter
 
                 $sheet->setCellValueExplicit("{$colLetter}{$rowNum}", $cellVal, DataType::TYPE_STRING);
 
+                // Hanya index 0 sampai 6 yang dihitung untuk status mesin
+                if ($offset <= 6) {
+                    if ($cellVal !== 'v') {
+                        $allV = false;
+                    }
+
+                    if ($cellVal === 'x') {
+                        $hasX = true;
+                    }
+                }
+
                 if ($cellVal === 'x') {
+                    // Tandai mesin bermasalah
+                    $hasX = true;
                     $sheet->getStyle("{$colLetter}{$rowNum}")->applyFromArray([
                         'font' => ['bold' => true, 'color' => ['rgb' => '9C0006']],
                         'fill' => [
@@ -307,6 +356,25 @@ class AuditExcelExporter
                         ],
                     ]);
                 }
+            }
+
+            //HITUNG TOTAL MESIN
+            if ($allV) {
+                $totalMesinBagus++;
+            } elseif ($hasX) {
+                $totalMesinBermasalah++;
+            }
+
+            // Jika semua checklist bernilai V, warnai baris hijau
+            if ($allV) {
+                $sheet->getStyle("A{$rowNum}:" . Coordinate::stringFromColumnIndex($lastColIndex - 2) . "{$rowNum}")
+                    ->getFill()
+                    ->setFillType(Fill::FILL_SOLID);
+
+                $sheet->getStyle("A{$rowNum}:" . Coordinate::stringFromColumnIndex($lastColIndex - 2) . "{$rowNum}")
+                    ->getFill()
+                    ->getStartColor()
+                    ->setRGB('92D050');
             }
 
             $sheet->setCellValueExplicit("{$lastCol}{$rowNum}", (string) ($entry['keterangan'] ?? ''), DataType::TYPE_STRING);
@@ -323,7 +391,53 @@ class AuditExcelExporter
             $rowNum++;
         }
 
-        return $rowNum - 1;
+        $lastDataRow = $rowNum - 1;
+        $totalRow    = $rowNum;
+
+        // Label TOTAL MASALAH
+        $sheet->mergeCells("A{$totalRow}:C{$totalRow}");
+        $sheet->setCellValue("A{$totalRow}", 'TOTAL MASALAH');
+
+        // Hitung jumlah X pada setiap kolom checklist
+        foreach ($columns as $offset => $col) {
+            $colLetter = Coordinate::stringFromColumnIndex(4 + $offset);
+            $inputType = strtoupper((string) ($col['input_type'] ?? 'CHECK'));
+
+            if ($inputType !== 'TEXT') {
+                $sheet->setCellValue(
+                    "{$colLetter}{$totalRow}",
+                    "=COUNTIF({$colLetter}5:{$colLetter}{$lastDataRow},\"x\")"
+                );
+            }
+        }
+
+        // Styling baris TOTAL
+        $sheet->getStyle("A{$totalRow}:{$lastCol}{$totalRow}")
+            ->applyFromArray([
+                'font' => [
+                    'bold' => true,
+                ],
+                'fill' => [
+                    'fillType' => Fill::FILL_SOLID,
+                    'startColor' => ['rgb' => 'D9EAD3'],
+                ],
+                'alignment' => [
+                    'horizontal' => Alignment::HORIZONTAL_CENTER,
+                    'vertical' => Alignment::VERTICAL_CENTER,
+                ],
+                'borders' => [
+                    'allBorders' => [
+                        'borderStyle' => Border::BORDER_THIN,
+                    ],
+                ],
+            ]);
+
+        return [
+            'lastRow'          => $totalRow,
+            'total_mesin'      => count($entries),
+            'mesin_bagus'      => $totalMesinBagus,
+            'mesin_bermasalah' => $totalMesinBermasalah,
+        ];
     }
 
     /**
@@ -360,8 +474,12 @@ class AuditExcelExporter
         $sheet->getColumnDimension($ketCol)->setWidth(24);
     }
 
-    private static function writeFooterNotes(Worksheet $sheet, string $notes, int $lastDataRow): void
-    {
+    private static function writeFooterNotes(
+        Worksheet $sheet,
+        string $notes,
+        int $lastDataRow,
+        array $dataResult
+    ): void {
         $footerStartRow = $lastDataRow + 2;
 
         $sheet->setCellValueExplicit("A{$footerStartRow}", 'Note :', DataType::TYPE_STRING);
@@ -385,6 +503,69 @@ class AuditExcelExporter
         foreach ($lines as $idx => $line) {
             $row = $footerStartRow + $idx;
             $sheet->setCellValueExplicit("B{$row}", $line, DataType::TYPE_STRING);
+        }
+
+        // REKAP TOTAL HASIL AUDIT
+        $summaryRow = $footerStartRow;
+
+
+        // Mengambil hasil perhitungan dari writeDataRows()
+        $summary = [
+            [
+                'label' => 'Total Mesin Bagus',
+                'value' => $dataResult['mesin_bagus'],
+                'color' => '92D050', // Hijau pekat
+            ],
+            [
+                'label' => 'Total Mesin Bermasalah',
+                'value' => $dataResult['mesin_bermasalah'],
+                'color' => 'FFC7CE', // Merah
+            ],
+            [
+                'label' => 'Total Audit Mesin',
+                'value' => $dataResult['total_mesin'],
+                'color' => null, // Tanpa warna
+            ],
+        ];
+
+        foreach ($summary as $item) {
+            // Merge kolom E sampai G
+            $sheet->mergeCells("E{$summaryRow}:G{$summaryRow}");
+
+            // Isi label dan nilai
+            $sheet->setCellValue("E{$summaryRow}", $item['label']);
+            $sheet->setCellValue("H{$summaryRow}", $item['value']);
+
+            // Styling
+            $sheet->getStyle("E{$summaryRow}:H{$summaryRow}")
+                ->applyFromArray([
+                    'font' => [
+                        'bold' => true,
+                    ],
+                    'alignment' => [
+                        'horizontal' => Alignment::HORIZONTAL_CENTER,
+                        'vertical' => Alignment::VERTICAL_CENTER,
+                    ],
+                    'borders' => [
+                        'allBorders' => [
+                            'borderStyle' => Border::BORDER_THIN,
+                        ],
+                    ],
+                ]);
+
+            // Warna khusus baris Mesin Bagus dan Bermasalah
+            if ($item['color'] !== null) {
+                $sheet->getStyle("E{$summaryRow}:H{$summaryRow}")
+                    ->getFill()
+                    ->setFillType(Fill::FILL_SOLID);
+
+                $sheet->getStyle("E{$summaryRow}:H{$summaryRow}")
+                    ->getFill()
+                    ->getStartColor()
+                    ->setRGB($item['color']);
+            }
+
+            $summaryRow++;
         }
     }
 
