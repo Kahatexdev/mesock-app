@@ -118,7 +118,7 @@ final class AuditSummaryExporterTest extends CIUnitTestCase
             'results'        => $r2,
         ], 10);
 
-        // Mesin 3 (CO, Rosso): ikut dihitung ke total Audit (3 mesin) & brand digabung jadi "Lonati, Rosso"
+        // Mesin 3 (CO, Rosso): dipisah jadi baris sendiri untuk brand "Rosso"
         AuditSessionService::saveMachineEntry($sid1, [
             'machine_no'     => '3',
             'machine_status' => 'CO',
@@ -159,55 +159,99 @@ final class AuditSummaryExporterTest extends CIUnitTestCase
         $this->assertSame(['sumarry audit tension'], $loaded->getSheetNames());
         $sheet = $loaded->getSheet(0);
 
-        $this->assertSame('SUMARRY AUDIT TENSION AUTOMATIC & SENSOR JARUM "TIDAK DI FUNGSIKAN"', $sheet->getCell('A1')->getValue());
-        $this->assertSame('BULAN : Desember 2026', $sheet->getCell('A2')->getValue());
+        $this->assertSame('SUMMARY AUDIT TENSION AUTOMATIC & SENSOR JARUM "TIDAK DI FUNGSIKAN"', $sheet->getCell('A1')->getValue());
+        $this->assertSame('BULAN : DESEMBER', $sheet->getCell('A2')->getValue());
+        $this->assertSame('TAHUN : 2026', $sheet->getCell('E2')->getValue());
+        $this->assertSame('B8', $sheet->getFreezePane());
 
         $merges = array_values($sheet->getMergeCells());
-        foreach (['A1:Y1', 'A3:A5', 'D3:F3', 'G3:J3', 'K3:T3', 'S4:T4', 'U3:X3', 'Y3:Y6'] as $range) {
+        foreach ([
+            'A1:X1', 'A3:A6', 'B3:B6', 'C3:C6', 'D3:X3',
+            'D4:G4', 'H4:I5', 'J4:S4', 'T4:X4',
+            'D5:D6', 'E5:G5', 'R5:S5', 'T5:V5', 'W5:X5',
+            'Z3:AA4', 'Z5:AA5', 'A8:A9',
+        ] as $range) {
             $this->assertContains($range, $merges);
         }
 
-        // Baris 7 = 2026-12-09 KK1A
-        $this->assertSame('9', $sheet->getCell('A7')->getValue());
-        $this->assertSame('KK1A', $sheet->getCell('B7')->getValue());
-        $this->assertSame('Lonati, Rosso', $sheet->getCell('C7')->getValue());
-        $this->assertSame(285, $sheet->getCell('D7')->getValue());
-        $this->assertSame(3, $sheet->getCell('E7')->getValue());
-        $this->assertSame(1, $sheet->getCell('G7')->getValue()); // Kaki
-        $this->assertSame(0, $sheet->getCell('I7')->getValue()); // Latch & Hook
-        $this->assertSame(1, $sheet->getCell('K7')->getValue()); // Rubber
-        $this->assertSame(1, $sheet->getCell('M7')->getValue()); // Face yarn
-        $this->assertSame(0, $sheet->getCell('O7')->getValue()); // Back yarn
-        $this->assertSame(1, $sheet->getCell('Q7')->getValue()); // Design
-        $this->assertSame(2, $sheet->getCell('S7')->getValue()); // Suction
-        $this->assertSame('=G7+I7+K7+M7+O7+Q7+S7', $sheet->getCell('U7')->getValue());
-        $this->assertEquals(6, $sheet->getCell('U7')->getCalculatedValue());
-        $this->assertEqualsWithDelta(200.0, (float) $sheet->getCell('V7')->getCalculatedValue(), 0.01);
-        $this->assertEqualsWithDelta(6 / 7, (float) $sheet->getCell('W7')->getCalculatedValue(), 0.01);
-        $this->assertSame('CONTOH', $sheet->getCell('Y7')->getValue());
+        // Header V3 labels
+        $this->assertSame('POINT AUDIT', $sheet->getCell('D3')->getValue());
+        $this->assertSame('Total Point', $sheet->getCell('F6')->getValue());
+        $this->assertSame('Sensor jarum', $sheet->getCell('H4')->getValue());
+        $this->assertSame('Rubber', $sheet->getCell('J5')->getValue());
+        $this->assertSame('Mesin Bermasalah', $sheet->getCell('W5')->getValue());
+        $this->assertSame('Catatan', $sheet->getCell('Z3')->getValue());
+        $this->assertSame('Face yarn tidak tumpuk & tidak disambung', $sheet->getCell('Z5')->getValue());
 
-        // Baris 8 = 2026-12-10 KK7 (default MC Jalan = 0 -> F8 = 0 tanpa #DIV/0!)
-        $this->assertSame('10', $sheet->getCell('A8')->getValue());
-        $this->assertSame('KK7', $sheet->getCell('B8')->getValue());
-        $this->assertSame('Sangiacomo', $sheet->getCell('C8')->getValue());
-        $this->assertSame(0, $sheet->getCell('D8')->getValue());
-        $this->assertSame(1, $sheet->getCell('E8')->getValue());
-        $this->assertEquals(0, $sheet->getCell('F8')->getCalculatedValue());
-        $this->assertEquals(0, $sheet->getCell('U8')->getCalculatedValue());
-        $this->assertSame('Note:', $sheet->getCell('A10')->getValue());
-        $this->assertSame('Rubber', $sheet->getCell('H10')->getValue());
-        $this->assertSame('= karet', $sheet->getCell('J10')->getValue());
+        // Baris 8 = 2026-12-09 KK1A - Lonati (merged A8:A9)
+        $this->assertSame('9', $sheet->getCell('A8')->getValue());
+        $this->assertSame('KK1A', $sheet->getCell('B8')->getValue());
+        $this->assertSame('Lonati', $sheet->getCell('C8')->getValue());
+        $this->assertSame(285, $sheet->getCell('D8')->getValue());
+        $this->assertSame(2, $sheet->getCell('E8')->getValue());
+        $this->assertSame('=6*E8', $sheet->getCell('F8')->getValue());
+        $this->assertEquals(12, $sheet->getCell('F8')->getCalculatedValue());
+        $this->assertSame(1, $sheet->getCell('H8')->getValue()); // Sensor jarum global
+        $this->assertSame(1, $sheet->getCell('J8')->getValue()); // Rubber
+        $this->assertSame(1, $sheet->getCell('L8')->getValue()); // Face yarn
+        $this->assertSame(0, $sheet->getCell('N8')->getValue()); // Back yarn
+        $this->assertSame(0, $sheet->getCell('P8')->getValue()); // Design
+        $this->assertSame(1, $sheet->getCell('R8')->getValue()); // Suction
+        $this->assertSame('=H8+J8+L8+N8+P8+R8', $sheet->getCell('T8')->getValue());
+        $this->assertEquals(4, $sheet->getCell('T8')->getCalculatedValue());
+        $this->assertEqualsWithDelta(4 / 6, (float) $sheet->getCell('U8')->getCalculatedValue(), 0.01);
+        $this->assertEqualsWithDelta(4 / 12 * 100, (float) $sheet->getCell('V8')->getCalculatedValue(), 0.01);
+        $this->assertSame(2, $sheet->getCell('W8')->getValue()); // Mesin bermasalah (mesin 1 & 2)
+        $this->assertEqualsWithDelta(100.0, (float) $sheet->getCell('X8')->getCalculatedValue(), 0.01);
+        $this->assertSame(0, $sheet->getCell('Z8')->getValue()); // Face yarn tidak tumpuk & tidak disambung
+        $this->assertEquals(0, $sheet->getCell('AA8')->getCalculatedValue());
 
-        // Style & warna sesuai template (Cambria, CCFFFF/CCFECC/FFFFCC/CCCCFF headers, biru data)
+        // Baris 9 = 2026-12-09 KK1A - Rosso
+        $this->assertSame('KK1A', $sheet->getCell('B9')->getValue());
+        $this->assertSame('Rosso', $sheet->getCell('C9')->getValue());
+        $this->assertSame(285, $sheet->getCell('D9')->getValue());
+        $this->assertSame(1, $sheet->getCell('E9')->getValue());
+        $this->assertEquals(6, $sheet->getCell('F9')->getCalculatedValue());
+        $this->assertSame(0, $sheet->getCell('H9')->getValue()); // Sensor jarum global
+        $this->assertSame(0, $sheet->getCell('J9')->getValue()); // Rubber
+        $this->assertSame(0, $sheet->getCell('L9')->getValue()); // Face yarn
+        $this->assertSame(0, $sheet->getCell('N9')->getValue()); // Back yarn
+        $this->assertSame(1, $sheet->getCell('P9')->getValue()); // Design
+        $this->assertSame(1, $sheet->getCell('R9')->getValue()); // Suction
+        $this->assertEquals(2, $sheet->getCell('T9')->getCalculatedValue());
+        $this->assertEqualsWithDelta(2 / 6, (float) $sheet->getCell('U9')->getCalculatedValue(), 0.01);
+        $this->assertEqualsWithDelta(2 / 6 * 100, (float) $sheet->getCell('V9')->getCalculatedValue(), 0.01);
+        $this->assertSame(1, $sheet->getCell('W9')->getValue()); // Mesin bermasalah (mesin 3)
+        $this->assertEqualsWithDelta(100.0, (float) $sheet->getCell('X9')->getCalculatedValue(), 0.01);
+        $this->assertSame(0, $sheet->getCell('Z9')->getValue());
+
+        // Baris 10 = 2026-12-10 KK7 (default MC Jalan = 0 -> G10 = 0 tanpa #DIV/0!)
+        $this->assertSame('10', $sheet->getCell('A10')->getValue());
+        $this->assertSame('KK7', $sheet->getCell('B10')->getValue());
+        $this->assertSame('Sangiacomo', $sheet->getCell('C10')->getValue());
+        $this->assertSame(0, $sheet->getCell('D10')->getValue());
+        $this->assertSame(1, $sheet->getCell('E10')->getValue());
+        $this->assertEquals(0, $sheet->getCell('G10')->getCalculatedValue());
+        $this->assertEquals(0, $sheet->getCell('T10')->getCalculatedValue());
+        $this->assertSame(0, $sheet->getCell('W10')->getValue());
+        $this->assertSame(0, $sheet->getCell('Z10')->getValue());
+
+        $this->assertSame('Note:', $sheet->getCell('A12')->getValue());
+        $this->assertSame('Rubber', $sheet->getCell('I12')->getValue());
+        $this->assertSame('= karet', $sheet->getCell('K12')->getValue());
+
+        // Style & warna sesuai template V3
         $this->assertSame('Cambria', $sheet->getStyle('A1')->getFont()->getName());
         $this->assertEquals(14, $sheet->getStyle('A1')->getFont()->getSize());
-        $this->assertSame('CCFFFF', $sheet->getStyle('D3')->getFill()->getStartColor()->getRGB());
-        $this->assertSame('CCFECC', $sheet->getStyle('G3')->getFill()->getStartColor()->getRGB());
-        $this->assertSame('FFFFCC', $sheet->getStyle('K3')->getFill()->getStartColor()->getRGB());
-        $this->assertSame('CCCCFF', $sheet->getStyle('U3')->getFill()->getStartColor()->getRGB());
-        $this->assertSame('Cambria', $sheet->getStyle('A7')->getFont()->getName());
-        $this->assertSame('0000FF', $sheet->getStyle('A7')->getFont()->getColor()->getRGB());
-        $this->assertEquals(6, $sheet->getStyle('F6')->getFont()->getSize());
+        $this->assertSame('CCFFFF', $sheet->getStyle('D4')->getFill()->getStartColor()->getRGB());
+        $this->assertSame('CCFECC', $sheet->getStyle('H4')->getFill()->getStartColor()->getRGB());
+        $this->assertSame('FFFFCC', $sheet->getStyle('J4')->getFill()->getStartColor()->getRGB());
+        $this->assertSame('CCCCFF', $sheet->getStyle('T4')->getFill()->getStartColor()->getRGB());
+        $this->assertSame('EDEDED', $sheet->getStyle('W5')->getFill()->getStartColor()->getRGB());
+        $this->assertSame('FFC000', $sheet->getStyle('Z3')->getFill()->getStartColor()->getRGB());
+        $this->assertSame('Cambria', $sheet->getStyle('A8')->getFont()->getName());
+        $this->assertSame('0000FF', $sheet->getStyle('A8')->getFont()->getColor()->getRGB());
+        $this->assertEquals(6, $sheet->getStyle('F7')->getFont()->getSize());
         $this->assertSame(PageSetup::PAPERSIZE_A4, $sheet->getPageSetup()->getPaperSize());
         $this->assertEqualsWithDelta(0.1, $sheet->getPageMargins()->getLeft(), 0.001);
         $this->assertEqualsWithDelta(0.1, $sheet->getPageMargins()->getRight(), 0.001);

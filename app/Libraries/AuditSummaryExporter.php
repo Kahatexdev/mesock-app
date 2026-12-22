@@ -40,20 +40,25 @@ class AuditSummaryExporter
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('sumarry audit tension');
 
-        $sheet->mergeCells('A1:Y1');
+        $sheet->mergeCells('A1:X1');
         $sheet->setCellValueExplicit(
             'A1',
-            'SUMARRY AUDIT TENSION AUTOMATIC & SENSOR JARUM "TIDAK DI FUNGSIKAN"',
+            'SUMMARY AUDIT TENSION AUTOMATIC & SENSOR JARUM "TIDAK DI FUNGSIKAN"',
             DataType::TYPE_STRING
         );
-        $sheet->getStyle('A1:Y1')->applyFromArray([
+        $sheet->getStyle('A1:X1')->applyFromArray([
             'font'      => ['name' => 'Cambria', 'size' => 14, 'bold' => false, 'color' => ['rgb' => '000000']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
         ]);
         $sheet->getRowDimension(1)->setRowHeight(22);
 
-        $sheet->setCellValueExplicit('A2', 'BULAN : ' . $periodLabel, DataType::TYPE_STRING);
-        $sheet->getStyle('A2')->applyFromArray([
+        if ($singleMonth && preg_match('/^(.+?)\s+(\d{4})$/', trim($periodLabel), $pm) === 1) {
+            $sheet->setCellValueExplicit('A2', 'BULAN : ' . mb_strtoupper($pm[1]), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('E2', 'TAHUN : ' . $pm[2], DataType::TYPE_STRING);
+        } else {
+            $sheet->setCellValueExplicit('A2', 'PERIODE : ' . mb_strtoupper($periodLabel), DataType::TYPE_STRING);
+        }
+        $sheet->getStyle('A2:E2')->applyFromArray([
             'font'      => ['name' => 'Cambria', 'size' => 11, 'bold' => false, 'color' => ['rgb' => '000000']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT, 'vertical' => Alignment::VERTICAL_CENTER],
         ]);
@@ -61,13 +66,16 @@ class AuditSummaryExporter
 
         self::writeSummaryHeaders($sheet);
 
-        $rowNum = 7;
+        $rowNum = 8;
         if ($summaryRows === []) {
-            $sheet->mergeCells('A7:Y7');
-            $sheet->setCellValueExplicit('A7', 'Belum ada sesi audit pada periode ini.', DataType::TYPE_STRING);
-            $sheet->getStyle('A7')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $lastDataRow = 7;
+            $sheet->mergeCells('A8:X8');
+            $sheet->setCellValueExplicit('A8', 'Belum ada sesi audit pada periode ini.', DataType::TYPE_STRING);
+            $sheet->getStyle('A8')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $lastDataRow = 8;
         } else {
+            $mergeStartRow = null;
+            $prevDateKey   = null;
+
             foreach ($summaryRows as $row) {
                 $auditDate = (string) ($row['audit_date'] ?? '');
                 $tglVal    = $auditDate;
@@ -76,60 +84,90 @@ class AuditSummaryExporter
                 }
 
                 $counts = is_array($row['counts'] ?? null) ? $row['counts'] : [];
+                $sensorJarum = array_key_exists('SENSOR_JARUM', $counts)
+                    ? max(0, (int) $counts['SENSOR_JARUM'])
+                    : max(0, (int) ($counts['SENSOR_KAKI'] ?? 0)) + max(0, (int) ($counts['SENSOR_LATCH_HOOK'] ?? 0));
 
                 $sheet->setCellValueExplicit("A{$rowNum}", $tglVal, DataType::TYPE_STRING);
                 $sheet->setCellValueExplicit("B{$rowNum}", (string) ($row['area_code'] ?? ''), DataType::TYPE_STRING);
                 $sheet->setCellValueExplicit("C{$rowNum}", (string) ($row['machine_brands'] ?? ''), DataType::TYPE_STRING);
                 $sheet->setCellValue("D{$rowNum}", max(0, (int) ($row['running_machine_total'] ?? 0)));
                 $sheet->setCellValue("E{$rowNum}", max(0, (int) ($row['audited_count'] ?? 0)));
-                $sheet->setCellValue("F{$rowNum}", "=IF(D{$rowNum}>0,E{$rowNum}/D{$rowNum}*100,0)");
+                $sheet->setCellValue("F{$rowNum}", "=6*E{$rowNum}");
+                $sheet->setCellValue("G{$rowNum}", "=IF(D{$rowNum}>0,E{$rowNum}/D{$rowNum}*100,0)");
 
-                $sheet->setCellValue("G{$rowNum}", max(0, (int) ($counts['SENSOR_KAKI'] ?? 0)));
-                $sheet->setCellValue("H{$rowNum}", "=IF(E{$rowNum}>0,G{$rowNum}/E{$rowNum}*100,0)");
-                $sheet->setCellValue("I{$rowNum}", max(0, (int) ($counts['SENSOR_LATCH_HOOK'] ?? 0)));
-                $sheet->setCellValue("J{$rowNum}", "=IF(E{$rowNum}>0,I{$rowNum}/E{$rowNum}*100,0)");
+                $sheet->setCellValue("H{$rowNum}", $sensorJarum);
+                $sheet->setCellValue("I{$rowNum}", "=IF(F{$rowNum}>0,H{$rowNum}/F{$rowNum}*100,0)");
 
-                $sheet->setCellValue("K{$rowNum}", max(0, (int) ($counts['TENSION_RUBBER'] ?? 0)));
-                $sheet->setCellValue("L{$rowNum}", "=IF(E{$rowNum}>0,K{$rowNum}/E{$rowNum}*100,0)");
-                $sheet->setCellValue("M{$rowNum}", max(0, (int) ($counts['TENSION_FACE_YARN'] ?? 0)));
-                $sheet->setCellValue("N{$rowNum}", "=IF(E{$rowNum}>0,M{$rowNum}/E{$rowNum}*100,0)");
-                $sheet->setCellValue("O{$rowNum}", max(0, (int) ($counts['TENSION_BACK_YARN'] ?? 0)));
-                $sheet->setCellValue("P{$rowNum}", "=IF(E{$rowNum}>0,O{$rowNum}/E{$rowNum}*100,0)");
-                $sheet->setCellValue("Q{$rowNum}", max(0, (int) ($counts['TENSION_DESIGN'] ?? 0)));
-                $sheet->setCellValue("R{$rowNum}", "=IF(E{$rowNum}>0,Q{$rowNum}/E{$rowNum}*100,0)");
-                $sheet->setCellValue("S{$rowNum}", max(0, (int) ($counts['SUCTION'] ?? 0)));
-                $sheet->setCellValue("T{$rowNum}", "=IF(E{$rowNum}>0,S{$rowNum}/E{$rowNum}*100,0)");
+                $sheet->setCellValue("J{$rowNum}", max(0, (int) ($counts['TENSION_RUBBER'] ?? 0)));
+                $sheet->setCellValue("K{$rowNum}", "=IF(F{$rowNum}>0,J{$rowNum}/F{$rowNum}*100,0)");
+                $sheet->setCellValue("L{$rowNum}", max(0, (int) ($counts['TENSION_FACE_YARN'] ?? 0)));
+                $sheet->setCellValue("M{$rowNum}", "=IF(F{$rowNum}>0,L{$rowNum}/F{$rowNum}*100,0)");
+                $sheet->setCellValue("N{$rowNum}", max(0, (int) ($counts['TENSION_BACK_YARN'] ?? 0)));
+                $sheet->setCellValue("O{$rowNum}", "=IF(F{$rowNum}>0,N{$rowNum}/F{$rowNum}*100,0)");
+                $sheet->setCellValue("P{$rowNum}", max(0, (int) ($counts['TENSION_DESIGN'] ?? 0)));
+                $sheet->setCellValue("Q{$rowNum}", "=IF(F{$rowNum}>0,P{$rowNum}/F{$rowNum}*100,0)");
+                $sheet->setCellValue("R{$rowNum}", max(0, (int) ($counts['SUCTION'] ?? 0)));
+                $sheet->setCellValue("S{$rowNum}", "=IF(F{$rowNum}>0,R{$rowNum}/F{$rowNum}*100,0)");
 
-                $sheet->setCellValue("U{$rowNum}", "=G{$rowNum}+I{$rowNum}+K{$rowNum}+M{$rowNum}+O{$rowNum}+Q{$rowNum}+S{$rowNum}");
-                $sheet->setCellValue("V{$rowNum}", "=IF(E{$rowNum}>0,U{$rowNum}/E{$rowNum}*100,0)");
-                $sheet->setCellValue("W{$rowNum}", "=U{$rowNum}/7");
-                $sheet->setCellValue("X{$rowNum}", "=IF(U{$rowNum}>0,W{$rowNum}/U{$rowNum}*100,0)");
-                $sheet->setCellValueExplicit("Y{$rowNum}", (string) ($row['notes'] ?? ''), DataType::TYPE_STRING);
+                $sheet->setCellValue("T{$rowNum}", "=H{$rowNum}+J{$rowNum}+L{$rowNum}+N{$rowNum}+P{$rowNum}+R{$rowNum}");
+                $sheet->setCellValue("U{$rowNum}", "=T{$rowNum}/6");
+                $sheet->setCellValue("V{$rowNum}", "=IF(F{$rowNum}>0,T{$rowNum}/F{$rowNum}*100,0)");
+                $sheet->setCellValue("W{$rowNum}", max(0, (int) ($row['problem_machine_count'] ?? 0)));
+                $sheet->setCellValue("X{$rowNum}", "=IF(E{$rowNum}>0,W{$rowNum}/E{$rowNum}*100,0)");
 
-                $sheet->getStyle("A{$rowNum}:Y{$rowNum}")->applyFromArray([
+                $sheet->setCellValue("Z{$rowNum}", max(0, (int) ($row['benang_tumpuk_count'] ?? 0)));
+                $sheet->setCellValue("AA{$rowNum}", "=IF(E{$rowNum}>0,Z{$rowNum}/E{$rowNum}*100,0)");
+
+                $sheet->getStyle("A{$rowNum}:X{$rowNum}")->applyFromArray([
                     'font'      => ['name' => 'Cambria', 'size' => 11, 'bold' => false, 'color' => ['rgb' => '0000FF']],
                     'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
                 ]);
-                $sheet->getStyle("Y{$rowNum}")->getAlignment()->setWrapText(true);
+                $sheet->getStyle("Z{$rowNum}:AA{$rowNum}")->applyFromArray([
+                    'font'      => ['name' => 'Cambria', 'size' => 11, 'bold' => false, 'color' => ['rgb' => '0000FF']],
+                    'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+                ]);
 
-                foreach (['F', 'H', 'J', 'L', 'N', 'P', 'R', 'T', 'V', 'W', 'X'] as $pctCol) {
+                foreach (['G', 'I', 'K', 'M', 'O', 'Q', 'S', 'U', 'V', 'X', 'AA'] as $pctCol) {
                     $sheet->getStyle("{$pctCol}{$rowNum}")->getNumberFormat()->setFormatCode('0.00');
+                }
+                foreach (['D', 'E', 'F', 'H', 'J', 'L', 'N', 'P', 'R', 'T', 'W', 'Z'] as $intCol) {
+                    $sheet->getStyle("{$intCol}{$rowNum}")->getNumberFormat()->setFormatCode('0');
+                }
+
+                if ($prevDateKey === null) {
+                    $prevDateKey   = $auditDate;
+                    $mergeStartRow = $rowNum;
+                } elseif ($auditDate !== $prevDateKey) {
+                    if ($mergeStartRow !== null && ($rowNum - 1) > $mergeStartRow) {
+                        $sheet->mergeCells("A{$mergeStartRow}:A" . ($rowNum - 1));
+                    }
+                    $prevDateKey   = $auditDate;
+                    $mergeStartRow = $rowNum;
                 }
 
                 $rowNum++;
             }
 
+            if ($mergeStartRow !== null && ($rowNum - 1) > $mergeStartRow) {
+                $sheet->mergeCells("A{$mergeStartRow}:A" . ($rowNum - 1));
+            }
+
             $lastDataRow = $rowNum - 1;
         }
 
-        $sheet->getStyle("A3:Y{$lastDataRow}")->applyFromArray([
+        $borderStyle = [
             'borders' => [
                 'allBorders' => [
                     'borderStyle' => Border::BORDER_THIN,
                     'color'       => ['rgb' => '000000'],
                 ],
             ],
-        ]);
+        ];
+        $sheet->getStyle("A3:X{$lastDataRow}")->applyFromArray($borderStyle);
+        $sheet->getStyle("Z3:AA{$lastDataRow}")->applyFromArray($borderStyle);
+
+        $sheet->freezePane('B8');
 
         self::applySummaryColumnWidths($sheet);
         self::writeSummaryFooterNotes($sheet, $lastDataRow + 2);
@@ -220,97 +258,149 @@ class AuditSummaryExporter
     private static function writeSummaryHeaders(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet): void
     {
         $merges = [
-            'A3:A5', 'B3:B5', 'C3:C5',
-            'D3:F3', 'D4:D5', 'E4:F4',
-            'G3:J3', 'G4:H4', 'I4:J4',
-            'K3:T3', 'K4:L4', 'M4:N4', 'O4:P4', 'Q4:R4', 'S4:T4',
-            'U3:X3', 'U4:V4', 'W4:X4',
-            'Y3:Y6',
+            'A3:A6', 'B3:B6', 'C3:C6',
+            'D3:X3',
+            'D4:G4', 'H4:I5', 'J4:S4', 'T4:X4',
+            'D5:D6', 'E5:G5',
+            'J5:K5', 'L5:M5', 'N5:O5', 'P5:Q5', 'R5:S5',
+            'T5:V5', 'W5:X5',
+            'Z3:AA4', 'Z5:AA5',
         ];
         foreach ($merges as $range) {
             $sheet->mergeCells($range);
         }
 
-        $row3 = [
-            'A3' => 'Tgl',
-            'B3' => 'Area',
-            'C3' => 'Jenis Mesin',
-            'D3' => 'Jumlah MC',
-            'G3' => 'Sensor jarum',
-            'K3' => 'Tension & Automatic',
-            'U3' => 'Total',
-            'Y3' => 'Keterangan',
+        $cells = [
+            'A3'  => 'Tgl',
+            'B3'  => 'Area',
+            'C3'  => 'Jenis Mesin',
+            'D3'  => 'POINT AUDIT',
+            'D4'  => 'Jumlah MC',
+            'H4'  => 'Sensor jarum',
+            'J4'  => 'Tension & Automatic',
+            'T4'  => 'Total',
+            'D5'  => 'Jalan',
+            'E5'  => 'Audit',
+            'J5'  => 'Rubber',
+            'L5'  => 'Face yarn',
+            'N5'  => 'Back yarn',
+            'P5'  => 'Design',
+            'R5'  => 'Suction',
+            'T5'  => 'Point Masalah',
+            'W5'  => 'Mesin Bermasalah',
+            'E6'  => 'Jml',
+            'F6'  => 'Total Point',
+            'G6'  => '%',
+            'H6'  => 'Jml',
+            'I6'  => '%',
+            'J6'  => 'Jml',
+            'K6'  => '%',
+            'L6'  => 'Jml',
+            'M6'  => '%',
+            'N6'  => 'Jml',
+            'O6'  => '%',
+            'P6'  => 'Jml',
+            'Q6'  => '%',
+            'R6'  => 'Jml',
+            'S6'  => '%',
+            'T6'  => 'Temuan',
+            'U6'  => 'Rata-rata',
+            'V6'  => '%',
+            'W6'  => 'Mc',
+            'X6'  => '%',
+            'Z3'  => 'Catatan',
+            'Z5'  => 'Face yarn tidak tumpuk & tidak disambung',
+            'Z6'  => 'Mc',
+            'AA6' => '%',
         ];
-        foreach ($row3 as $coord => $text) {
+        foreach ($cells as $coord => $text) {
             $sheet->setCellValueExplicit($coord, $text, DataType::TYPE_STRING);
         }
 
-        $row4 = [
-            'D4' => 'Jalan',
-            'E4' => 'Audit',
-            'G4' => 'Kaki',
-            'I4' => 'Latch & Hook',
-            'K4' => 'Ruber',
-            'M4' => 'Face yarn',
-            'O4' => 'Back yarn',
-            'Q4' => 'Design',
-            'S4' => 'Suction',
-            'U4' => 'Masalah',
-            'W4' => 'Rata-rata',
+        $row7 = [
+            'A'  => 'A',
+            'B'  => 'B',
+            'C'  => 'C',
+            'D'  => 'D',
+            'E'  => 'E',
+            'F'  => 'F = Ex6',
+            'G'  => 'G=E:Dx100',
+            'H'  => 'H',
+            'I'  => 'I=H:Fx100',
+            'J'  => 'J',
+            'K'  => 'K=J:Fx100',
+            'L'  => 'L',
+            'M'  => 'M=L:Fx100',
+            'N'  => 'N',
+            'O'  => 'O=N:Fx100',
+            'P'  => 'P',
+            'Q'  => 'Q=P:Fx100',
+            'R'  => 'R',
+            'S'  => 'S=R:Fx100',
+            'T'  => 'T',
+            'U'  => 'U=T:6',
+            'V'  => 'V=T:Fx100',
+            'W'  => 'W',
+            'X'  => 'X=W:Ex100',
+            'Z'  => 'Z',
+            'AA' => 'AA = Z:Ex100',
         ];
-        foreach ($row4 as $coord => $text) {
-            $sheet->setCellValueExplicit($coord, $text, DataType::TYPE_STRING);
+        foreach ($row7 as $colL => $guide) {
+            $sheet->setCellValueExplicit("{$colL}7", $guide, DataType::TYPE_STRING);
         }
 
-        for ($colIdx = 5; $colIdx <= 24; $colIdx++) {
-            $colL  = Coordinate::stringFromColumnIndex($colIdx);
-            $label = ($colIdx % 2 === 1) ? 'Mc' : '%';
-            $sheet->setCellValueExplicit("{$colL}5", $label, DataType::TYPE_STRING);
-        }
-
-        $row6 = [
-            'A', 'B', 'C', 'D', 'E', 'F=E:D',
-            'G', 'H=G:E', 'I', 'J=I:E',
-            'K', 'L=K:E', 'M', 'N=M:E', 'O', 'P=O:E', 'Q', 'R=Q:E', 'S', 'T=S:E',
-            'U', 'V=U:E', 'W=U:7', 'X=W:U',
-        ];
-        foreach ($row6 as $idx => $guide) {
-            $colL = Coordinate::stringFromColumnIndex($idx + 1);
-            $sheet->setCellValueExplicit("{$colL}6", $guide, DataType::TYPE_STRING);
-        }
-
-        $sheet->getStyle('A3:Y6')->applyFromArray([
+        $baseStyle = [
             'font'      => ['name' => 'Cambria', 'size' => 11, 'bold' => false, 'color' => ['rgb' => '000000']],
             'alignment' => [
                 'horizontal' => Alignment::HORIZONTAL_CENTER,
                 'vertical'   => Alignment::VERTICAL_CENTER,
                 'wrapText'   => true,
             ],
-        ]);
-        $sheet->getStyle('D3:F6')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('CCFFFF');
-        $sheet->getStyle('G3:J6')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('CCFECC');
-        $sheet->getStyle('K3:T6')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FFFFCC');
-        $sheet->getStyle('U3:X6')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('CCCCFF');
-        $sheet->getStyle('A6:X6')->getFont()->setName('Cambria')->setBold(false)->setSize(6);
+        ];
+        $sheet->getStyle('A3:X7')->applyFromArray($baseStyle);
+        $sheet->getStyle('Z3:AA7')->applyFromArray($baseStyle);
+
+        $sheet->getStyle('D4:G7')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('CCFFFF');
+        $sheet->getStyle('H4:I7')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('CCFECC');
+        $sheet->getStyle('J4:S7')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FFFFCC');
+        $sheet->getStyle('T4:V7')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('CCCCFF');
+        $sheet->getStyle('W5:X7')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('EDEDED');
+        $sheet->getStyle('Z3:AA7')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FFC000');
+
+        $sheet->getStyle('A7:X7')->getFont()->setName('Cambria')->setBold(false)->setSize(6);
+        $sheet->getStyle('Z7:AA7')->getFont()->setName('Cambria')->setBold(false)->setSize(6);
+        $sheet->getStyle('Z5:AA5')->getFont()->setName('Cambria')->setBold(false)->setSize(9);
+
         $sheet->getRowDimension(3)->setRowHeight(18);
         $sheet->getRowDimension(4)->setRowHeight(18);
-        $sheet->getRowDimension(5)->setRowHeight(16);
-        $sheet->getRowDimension(6)->setRowHeight(10);
+        $sheet->getRowDimension(5)->setRowHeight(28);
+        $sheet->getRowDimension(6)->setRowHeight(26);
+        $sheet->getRowDimension(7)->setRowHeight(12);
     }
 
     private static function applySummaryColumnWidths(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet): void
     {
-        $sheet->getColumnDimension('A')->setWidth(8);
-        $sheet->getColumnDimension('B')->setWidth(10);
-        $sheet->getColumnDimension('C')->setWidth(16);
-        $sheet->getColumnDimension('D')->setWidth(9);
+        $sheet->getColumnDimension('A')->setWidth(6);
+        $sheet->getColumnDimension('B')->setWidth(9);
+        $sheet->getColumnDimension('C')->setWidth(18);
+        $sheet->getColumnDimension('D')->setWidth(8);
+        $sheet->getColumnDimension('E')->setWidth(7);
+        $sheet->getColumnDimension('F')->setWidth(9);
+        $sheet->getColumnDimension('G')->setWidth(8);
 
-        for ($colIdx = 5; $colIdx <= 24; $colIdx++) {
+        for ($colIdx = 8; $colIdx <= 19; $colIdx++) {
             $colL = Coordinate::stringFromColumnIndex($colIdx);
-            $sheet->getColumnDimension($colL)->setWidth(($colIdx % 2 === 1) ? 7 : 8);
+            $sheet->getColumnDimension($colL)->setWidth(($colIdx % 2 === 0) ? 7 : 8);
         }
 
-        $sheet->getColumnDimension('Y')->setWidth(24);
+        $sheet->getColumnDimension('T')->setWidth(8);
+        $sheet->getColumnDimension('U')->setWidth(9);
+        $sheet->getColumnDimension('V')->setWidth(8);
+        $sheet->getColumnDimension('W')->setWidth(7);
+        $sheet->getColumnDimension('X')->setWidth(8);
+        $sheet->getColumnDimension('Y')->setWidth(3);
+        $sheet->getColumnDimension('Z')->setWidth(8);
+        $sheet->getColumnDimension('AA')->setWidth(9);
     }
 
     private static function writeSummaryFooterNotes(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet, int $startRow): void
@@ -327,9 +417,9 @@ class AuditSummaryExporter
 
         foreach ($notes as $idx => $pair) {
             $r = $startRow + $idx;
-            $sheet->setCellValueExplicit("H{$r}", $pair[0], DataType::TYPE_STRING);
-            $sheet->setCellValueExplicit("J{$r}", $pair[1], DataType::TYPE_STRING);
-            $sheet->getStyle("H{$r}:J{$r}")->getFont()->setName('Cambria')->setSize(10)->setBold(true);
+            $sheet->setCellValueExplicit("I{$r}", $pair[0], DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("K{$r}", $pair[1], DataType::TYPE_STRING);
+            $sheet->getStyle("I{$r}:K{$r}")->getFont()->setName('Cambria')->setSize(10)->setBold(true);
         }
     }
 }
