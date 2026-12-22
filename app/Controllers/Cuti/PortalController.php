@@ -10,6 +10,12 @@ use App\Models\LeaveNotificationModel;
 use App\Models\LeaveRequestLogModel;
 use App\Models\LeaveRequestModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
+use App\Libraries\LeaveCalendarBuilder;
+use App\Models\EmployeeModel;
+use App\Models\HolidayModel;
+use App\Models\LeaveTypeModel;
+use App\Models\TeamModel;
+use App\Models\UserProfileModel;
 
 class PortalController extends BaseController
 {
@@ -29,9 +35,79 @@ class PortalController extends BaseController
             'employee' => $employee,
             'quota'    => $quota,
             'recent'   => $recent,
+            'teamCalendar' => $this->buildTeamCalendar($employee),
         ]);
     }
+    private function buildTeamCalendar(array $employee): ?array
+    {
+        try {
+            $profile = (new UserProfileModel())->where('user_id', auth()->id())->first();
+            $teamId  = (int) ($profile['team_id'] ?? 0) ?: (int) ($employee['team_id'] ?? 0);
 
+            if ($teamId < 1) {
+                return null;
+            }
+
+            $team = (new TeamModel())->where('is_active', 1)->find($teamId);
+
+            if ($team === null) {
+                return null;
+            }
+
+            $start = date('Y-m-d', strtotime('first day of -2 months'));
+            $end   = date('Y-m-d', strtotime('last day of +6 months'));
+
+            $employees = (new EmployeeModel())
+                ->where('is_active', 1)
+                ->where('team_id', $teamId)
+                ->orderBy('name', 'ASC')
+                ->findAll();
+
+            $niks = array_values(array_filter(
+                array_map(static fn(array $e): string => trim((string) ($e['nik'] ?? '')), $employees),
+                static fn(string $n): bool => $n !== ''
+            ));
+
+            $letters = [];
+
+            if ($niks !== [] && db_connect()->tableExists('hrs_attendance_letters')) {
+                $letters = (new HrsAttendanceLetterModel())->getInRangeForNiks(
+                    $niks,
+                    $start,
+                    $end,
+                    array_values(array_diff(LeaveCalendarBuilder::HRIS_LETTER_TYPES, ['M'])) // tanpa mangkir
+                );
+            }
+
+            $holidays = (new HolidayModel())
+                ->where('is_active', 1)
+                ->where('holiday_date >=', $start)
+                ->where('holiday_date <=', $end)
+                ->findAll();
+
+            $payload = (new LeaveCalendarBuilder())->build(
+                [$team],
+                $employees,
+                (new LeaveRequestModel())->getInRange($start, $end, ['approved', 'pending'], $teamId),
+                $letters,
+                (new LeaveTypeModel())->orderBy('id', 'ASC')->findAll(),
+                $holidays,
+                $teamId
+            );
+
+            return [
+                'team'    => $team['name'],
+                'payload' => $payload,
+                'meId'    => (int) $employee['id'],
+                'min'     => substr($start, 0, 7),
+                'max'     => substr($end, 0, 7),
+            ];
+        } catch (\Throwable $e) {
+            log_message('error', 'Kalender tim PWA gagal: ' . $e->getMessage());
+
+            return null; // home tetap kebuka walau kalender gagal
+        }
+    }
     public function history()
     {
         $employee = (new CurrentEmployee())->get();
