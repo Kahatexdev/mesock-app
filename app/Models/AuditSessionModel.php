@@ -225,18 +225,16 @@ class AuditSessionModel extends Model
             ->orderBy('id', 'ASC')
             ->get()
             ->getResultArray();
-
+        
         $auditedCounts = [];
         $brandsBySess  = [];
         foreach ($entryRows as $row) {
-            $sid = (int) $row['session_id'];
-            $auditedCounts[$sid] = ($auditedCounts[$sid] ?? 0) + 1;
-
+            $sid   = (int) $row['session_id'];
             $brand = trim((string) ($row['machine_brand'] ?? ''));
-            if ($brand !== '') {
-                $key = mb_strtolower($brand);
-                $brandsBySess[$sid][$key] = $brand;
-            }
+            $bKey  = mb_strtolower($brand);
+
+            $brandsBySess[$sid][$bKey]  = $brand;
+            $auditedCounts[$sid][$bKey] = ($auditedCounts[$sid][$bKey] ?? 0) + 1;
         }
 
         $targetCodes = [
@@ -247,51 +245,75 @@ class AuditSessionModel extends Model
             'TENSION_BACK_YARN',
             'TENSION_DESIGN',
             'SUCTION',
+            'BENANG_TUMPUK_SAMBUNG',
         ];
 
         $findingRows = $this->db->table('audit_entry_results r')
-            ->select('e.session_id, ci.code, COUNT(*) as total')
+            ->select('e.session_id, e.machine_brand, e.id as entry_id, ci.code')
             ->join('audit_machine_entries e', 'e.id = r.entry_id')
             ->join('checklist_items ci', 'ci.id = r.checklist_item_id')
             ->whereIn('e.session_id', $sessionIds)
             ->whereIn('ci.code', $targetCodes)
             ->where('r.status_value', 0)
-            ->groupBy('e.session_id, ci.code')
             ->get()
             ->getResultArray();
 
-        $countsByCode = [];
+        $countsByCode      = [];
+        $sensorEntryIds    = [];
+        $problemEntryIds   = [];
+        $benangEntryIds    = [];
         foreach ($findingRows as $row) {
-            $sid  = (int) $row['session_id'];
-            $code = (string) $row['code'];
-            $countsByCode[$sid][$code] = (int) $row['total'];
+            $sid     = (int) $row['session_id'];
+            $brand   = trim((string) ($row['machine_brand'] ?? ''));
+            $bKey    = mb_strtolower($brand);
+            $entryId = (int) $row['entry_id'];
+            $code    = (string) $row['code'];
+
+            if ($code === 'BENANG_TUMPUK_SAMBUNG') {
+                $benangEntryIds[$sid][$bKey][$entryId] = true;
+                continue;
+            }
+
+            $problemEntryIds[$sid][$bKey][$entryId] = true;
+
+            if ($code === 'SENSOR_KAKI' || $code === 'SENSOR_LATCH_HOOK') {
+                $sensorEntryIds[$sid][$bKey][$entryId] = true;
+            }
+
+            $countsByCode[$sid][$bKey][$code] = ($countsByCode[$sid][$bKey][$code] ?? 0) + 1;
         }
 
         $output = [];
         foreach ($sessions as $s) {
-            $sid    = (int) $s['id'];
-            $brands = isset($brandsBySess[$sid]) ? implode(', ', array_values($brandsBySess[$sid])) : '';
-            $codes  = $countsByCode[$sid] ?? [];
+            $sid      = (int) $s['id'];
+            $brandMap = $brandsBySess[$sid] ?? ['' => ''];
 
-            $output[] = [
-                'session_id'            => $sid,
-                'audit_date'            => (string) ($s['audit_date'] ?? ''),
-                'area_code'             => (string) ($s['area_code'] ?? ''),
-                'status'                => (string) ($s['status'] ?? 'DRAFT'),
-                'machine_brands'        => $brands,
-                'running_machine_total' => max(0, (int) ($s['running_machine_total'] ?? 0)),
-                'audited_count'         => (int) ($auditedCounts[$sid] ?? 0),
-                'counts'                => [
-                    'SENSOR_KAKI'       => (int) ($codes['SENSOR_KAKI'] ?? 0),
-                    'SENSOR_LATCH_HOOK' => (int) ($codes['SENSOR_LATCH_HOOK'] ?? 0),
-                    'TENSION_RUBBER'    => (int) ($codes['TENSION_RUBBER'] ?? 0),
-                    'TENSION_FACE_YARN' => (int) ($codes['TENSION_FACE_YARN'] ?? 0),
-                    'TENSION_BACK_YARN' => (int) ($codes['TENSION_BACK_YARN'] ?? 0),
-                    'TENSION_DESIGN'    => (int) ($codes['TENSION_DESIGN'] ?? 0),
-                    'SUCTION'           => (int) ($codes['SUCTION'] ?? 0),
-                ],
-                'notes' => trim((string) ($s['notes'] ?? '')),
-            ];
+            foreach ($brandMap as $bKey => $brandLabel) {
+                $codes = $countsByCode[$sid][$bKey] ?? [];
+
+                $output[] = [
+                    'session_id'            => $sid,
+                    'audit_date'            => (string) ($s['audit_date'] ?? ''),
+                    'area_code'             => (string) ($s['area_code'] ?? ''),
+                    'status'                => (string) ($s['status'] ?? 'DRAFT'),
+                    'machine_brands'        => $brandLabel,
+                    'running_machine_total' => max(0, (int) ($s['running_machine_total'] ?? 0)),
+                    'audited_count'         => (int) ($auditedCounts[$sid][$bKey] ?? 0),
+                    'problem_machine_count' => count($problemEntryIds[$sid][$bKey] ?? []),
+                    'benang_tumpuk_count'   => count($benangEntryIds[$sid][$bKey] ?? []),
+                    'counts'                => [
+                        'SENSOR_JARUM'      => count($sensorEntryIds[$sid][$bKey] ?? []),
+                        'SENSOR_KAKI'       => (int) ($codes['SENSOR_KAKI'] ?? 0),
+                        'SENSOR_LATCH_HOOK' => (int) ($codes['SENSOR_LATCH_HOOK'] ?? 0),
+                        'TENSION_RUBBER'    => (int) ($codes['TENSION_RUBBER'] ?? 0),
+                        'TENSION_FACE_YARN' => (int) ($codes['TENSION_FACE_YARN'] ?? 0),
+                        'TENSION_BACK_YARN' => (int) ($codes['TENSION_BACK_YARN'] ?? 0),
+                        'TENSION_DESIGN'    => (int) ($codes['TENSION_DESIGN'] ?? 0),
+                        'SUCTION'           => (int) ($codes['SUCTION'] ?? 0),
+                    ],
+                    'notes' => trim((string) ($s['notes'] ?? '')),
+                ];
+            }
         }
 
         return $output;
