@@ -41,42 +41,58 @@ class PortalController extends BaseController
     private function buildTeamCalendar(array $employee): ?array
     {
         try {
-            $profile = (new UserProfileModel())->where('user_id', auth()->id())->first();
-            $teamId  = (int) ($profile['team_id'] ?? 0) ?: (int) ($employee['team_id'] ?? 0);
+            $isSuper = is_super_team();
+            $teamId  = null;
 
-            if ($teamId < 1) {
-                return null;
+            if ($isSuper) {
+                // IE: semua tim aktif
+                $teams = (new TeamModel())->where('is_active', 1)->orderBy('name', 'ASC')->findAll();
+            } else {
+                $profile = (new UserProfileModel())->where('user_id', auth()->id())->first();
+                $teamId  = (int) ($profile['team_id'] ?? 0) ?: (int) ($employee['team_id'] ?? 0);
+
+                if ($teamId < 1) {
+                    return null;
+                }
+
+                $team = (new TeamModel())->where('is_active', 1)->find($teamId);
+
+                if ($team === null) {
+                    return null;
+                }
+
+                $teams = [$team];
             }
 
-            $team = (new TeamModel())->where('is_active', 1)->find($teamId);
-
-            if ($team === null) {
+            if ($teams === []) {
                 return null;
             }
 
             $start = date('Y-m-d', strtotime('first day of -2 months'));
             $end   = date('Y-m-d', strtotime('last day of +6 months'));
 
-            $employees = (new EmployeeModel())
-                ->where('is_active', 1)
-                ->where('team_id', $teamId)
-                ->orderBy('name', 'ASC')
-                ->findAll();
+            $employeeQuery = (new EmployeeModel())->where('is_active', 1);
+
+            if (! $isSuper) {
+                $employeeQuery->where('team_id', $teamId);
+            }
+
+            $employees = $employeeQuery->orderBy('name', 'ASC')->findAll();
 
             $niks = array_values(array_filter(
                 array_map(static fn(array $e): string => trim((string) ($e['nik'] ?? '')), $employees),
                 static fn(string $n): bool => $n !== ''
             ));
 
+            // mangkir cuma ditampilkan ke IE
+            $letterTypes = $isSuper
+                ? LeaveCalendarBuilder::HRIS_LETTER_TYPES
+                : array_values(array_diff(LeaveCalendarBuilder::HRIS_LETTER_TYPES, ['M']));
+
             $letters = [];
 
             if ($niks !== [] && db_connect()->tableExists('hrs_attendance_letters')) {
-                $letters = (new HrsAttendanceLetterModel())->getInRangeForNiks(
-                    $niks,
-                    $start,
-                    $end,
-                    array_values(array_diff(LeaveCalendarBuilder::HRIS_LETTER_TYPES, ['M'])) // tanpa mangkir
-                );
+                $letters = (new HrsAttendanceLetterModel())->getInRangeForNiks($niks, $start, $end, $letterTypes);
             }
 
             $holidays = (new HolidayModel())
@@ -86,17 +102,18 @@ class PortalController extends BaseController
                 ->findAll();
 
             $payload = (new LeaveCalendarBuilder())->build(
-                [$team],
+                $teams,
                 $employees,
-                (new LeaveRequestModel())->getInRange($start, $end, ['approved', 'pending'], $teamId),
+                (new LeaveRequestModel())->getInRange($start, $end, ['approved', 'pending'], $isSuper ? null : $teamId),
                 $letters,
                 (new LeaveTypeModel())->orderBy('id', 'ASC')->findAll(),
                 $holidays,
-                $teamId
+                $isSuper ? null : $teamId
             );
 
             return [
-                'team'    => $team['name'],
+                'title'   => $isSuper ? 'Kalender Semua Tim' : 'Kalender Tim ' . $teams[0]['name'],
+                'isSuper' => $isSuper,
                 'payload' => $payload,
                 'meId'    => (int) $employee['id'],
                 'min'     => substr($start, 0, 7),

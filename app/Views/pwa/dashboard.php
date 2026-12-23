@@ -56,9 +56,17 @@ $isCritical = $remaining <= 1;
 
 <a class="pwa-cta" href="<?= site_url('cuti/ajukan') ?>">Ajukan cuti</a>
 <?php if (! empty($teamCalendar)) : ?>
-    <div class="pwa-section-title">Kalender Tim <?= esc($teamCalendar['team']) ?></div>
+    <div class="pwa-section-title"><?= esc($teamCalendar['title']) ?></div>
 
     <div class="pwa-card tc-card">
+        <?php if (! empty($teamCalendar['isSuper'])) : ?>
+            <select id="tcTeam" class="form-select form-select-sm pwa-control-contrast mb-2" aria-label="Filter tim">
+                <option value="0">Semua tim</option>
+                <?php foreach ($teamCalendar['payload']['teams'] as $t) : ?>
+                    <option value="<?= (int) $t['id'] ?>"><?= esc($t['name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        <?php endif; ?>
         <div class="tc-head">
             <button type="button" id="tcPrev" class="tc-nav" aria-label="Bulan sebelumnya">&lsaquo;</button>
             <strong id="tcTitle"></strong>
@@ -262,6 +270,15 @@ $isCritical = $remaining <= 1;
             margin-right: 4px;
             vertical-align: baseline;
         }
+
+        .tc-team {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .4px;
+            margin: 10px 0 2px;
+            color: #14213D;
+        }
     </style>
     <?= $this->endSection() ?>
 
@@ -275,11 +292,6 @@ $isCritical = $remaining <= 1;
 
             var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
             var HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-
-            var team = DATA.teams[0] || {
-                max: null
-            };
-            var MAXLEAVE = (team.max !== null && team.max > 0) ? team.max : null;
             var HOL = DATA.holidays || {};
 
             var empById = {},
@@ -290,6 +302,8 @@ $isCritical = $remaining <= 1;
             DATA.types.forEach(function(t) {
                 typeById[t.id] = t;
             });
+
+            var filterTeam = 0; // 0 = semua tim yang ada di data
 
             function esc(s) {
                 return String(s).replace(/[&<>"']/g, function(c) {
@@ -320,15 +334,35 @@ $isCritical = $remaining <= 1;
                 return esc(e.name) + (e.id === ME ? ' <b>(kamu)</b>' : '');
             }
 
+            function visibleTeams() {
+                return filterTeam ? DATA.teams.filter(function(t) {
+                    return t.id === filterTeam;
+                }) : DATA.teams;
+            }
+
+            // kondisi tiap tim di 1 tanggal
             function summarize(ds) {
                 var dow = new Date(ds + 'T00:00:00').getDay();
                 var holiday = HOL[ds] || null;
-                var libur = DATA.employees.filter(function(e) {
-                    return e.off === dow;
+                var rows = {};
+
+                visibleTeams().forEach(function(t) {
+                    rows[t.id] = {
+                        team: t,
+                        total: 0,
+                        libur: [],
+                        leave: {},
+                        pending: [],
+                        seen: {}
+                    };
                 });
-                var leave = {},
-                    pending = [],
-                    seen = {};
+
+                DATA.employees.forEach(function(e) {
+                    var r = rows[e.team_id];
+                    if (!r) return;
+                    r.total++;
+                    if (e.off === dow) r.libur.push(e);
+                });
 
                 if (!holiday) {
                     // disetujui dulu, baru yang menunggu
@@ -336,10 +370,12 @@ $isCritical = $remaining <= 1;
                         DATA.leaves.forEach(function(l) {
                             if (l.status !== status || ds < l.start || ds > l.end) return;
                             var e = empById[l.emp];
-                            if (!e || e.off === dow || seen[e.id]) return; // hari libur rutin dihitung libur, bukan cuti
-                            seen[e.id] = 1;
-                            if (status === 'approved')(leave[l.type] = leave[l.type] || []).push(e);
-                            else pending.push({
+                            if (!e) return;
+                            var r = rows[e.team_id];
+                            if (!r || e.off === dow || r.seen[e.id]) return; // hari libur rutin dihitung libur, bukan cuti
+                            r.seen[e.id] = 1;
+                            if (status === 'approved')(r.leave[l.type] = r.leave[l.type] || []).push(e);
+                            else r.pending.push({
                                 e: e,
                                 type: l.type
                             });
@@ -347,22 +383,23 @@ $isCritical = $remaining <= 1;
                     });
                 }
 
-                var leaveCount = Object.keys(leave).reduce(function(n, k) {
-                    return n + leave[k].length;
-                }, 0);
-                var expected = holiday ? 0 : DATA.employees.length - libur.length;
-                var hadir = holiday ? 0 : expected - leaveCount;
-                var full = !holiday && ((MAXLEAVE !== null && leaveCount >= MAXLEAVE) || (expected > 0 && hadir <= 0));
+                var list = visibleTeams().map(function(t) {
+                    var r = rows[t.id];
+                    r.leaveCount = Object.keys(r.leave).reduce(function(n, k) {
+                        return n + r.leave[k].length;
+                    }, 0);
+                    r.expected = holiday ? 0 : r.total - r.libur.length;
+                    r.hadir = holiday ? 0 : r.expected - r.leaveCount;
+                    r.max = (t.max !== null && t.max > 0) ? t.max : null;
+                    r.full = !holiday && ((r.max !== null && r.leaveCount >= r.max) || (r.expected > 0 && r.hadir <= 0));
+                    return r;
+                }).filter(function(r) {
+                    return r.total > 0;
+                });
 
                 return {
                     holiday: holiday,
-                    libur: libur,
-                    leave: leave,
-                    pending: pending,
-                    leaveCount: leaveCount,
-                    expected: expected,
-                    hadir: hadir,
-                    full: full
+                    rows: list
                 };
             }
 
@@ -375,7 +412,8 @@ $isCritical = $remaining <= 1;
                 elTitle = document.getElementById('tcTitle'),
                 elPrev = document.getElementById('tcPrev'),
                 elNext = document.getElementById('tcNext'),
-                elDetail = document.getElementById('tcDetail');
+                elDetail = document.getElementById('tcDetail'),
+                elTeam = document.getElementById('tcTeam');
 
             function renderGrid() {
                 var lead = (new Date(year, month, 1).getDay() + 6) % 7; // minggu mulai Senin
@@ -388,10 +426,20 @@ $isCritical = $remaining <= 1;
                 for (var d = 1; d <= days; d++) {
                     var ds = ymd(year, month, d),
                         s = summarize(ds);
+                    var total = 0,
+                        pend = 0,
+                        full = false;
+
+                    s.rows.forEach(function(r) {
+                        total += r.leaveCount;
+                        pend += r.pending.length;
+                        if (r.full) full = true;
+                    });
+
                     var cls = 'tc-cell' + (ds === today ? ' is-today' : '') + (s.holiday ? ' is-holiday' : '') + (ds === selected ? ' is-selected' : '');
-                    var mark = s.leaveCount ?
-                        '<span class="tc-badge' + (s.full ? ' full' : '') + '">' + s.leaveCount + '</span>' :
-                        (s.pending.length ? '<span class="tc-dot"></span>' : '');
+                    var mark = total ?
+                        '<span class="tc-badge' + (full ? ' full' : '') + '">' + total + '</span>' :
+                        (pend ? '<span class="tc-dot"></span>' : '');
 
                     html += '<button type="button" class="' + cls + '" data-d="' + ds + '"><span class="tc-num">' + d + '</span>' + mark + '</button>';
                 }
@@ -404,6 +452,45 @@ $isCritical = $remaining <= 1;
                 elNext.disabled = cur >= idx(MAX);
             }
 
+            function teamBlock(r, withName) {
+                var h = '';
+
+                if (withName) h += '<p class="tc-team">' + esc(r.team.name) + '</p>';
+
+                h += '<p class="tc-note">Hadir <b>' + r.hadir + '</b> dari ' + r.expected + ' yang jadwal masuk' +
+                    (r.libur.length ? ' (' + r.libur.length + ' libur rutin)' : '') + '</p>';
+
+                if (r.max !== null) {
+                    h += '<p class="tc-note' + (r.full ? ' tc-warn' : '') + '">Cuti/izin ' + r.leaveCount + ' dari batas ' + r.max + ' orang' +
+                        (r.full ? ' &mdash; sudah penuh, rawan bentrok' : '') + '</p>';
+                } else if (r.full) {
+                    h += '<p class="tc-note tc-warn">Tidak ada anggota yang masuk</p>';
+                }
+
+                DATA.types.forEach(function(t) {
+                    var arr = r.leave[t.id] || [];
+                    if (!arr.length) return;
+                    h += '<p class="tc-note"><span class="tc-pill" style="background:' + esc(t.color) + '">' + esc(t.name) + '</span>' + arr.map(nm).join(', ') + '</p>';
+                });
+
+                if (r.pending.length) {
+                    h += '<p class="tc-note" style="color:#8392AB"><b>Menunggu persetujuan:</b> ' + r.pending.map(function(i) {
+                        var t = typeById[i.type];
+                        return nm(i.e) + (t ? ' (' + esc(t.name) + ')' : '');
+                    }).join(', ') + '</p>';
+                }
+
+                if (r.libur.length) {
+                    h += '<p class="tc-note"><b>Libur rutin:</b> ' + r.libur.map(nm).join(', ') + '</p>';
+                }
+
+                if (!r.leaveCount && !r.pending.length) {
+                    h += '<p class="tc-note">Tidak ada yang cuti atau izin.</p>';
+                }
+
+                return h;
+            }
+
             function showDay(ds) {
                 var s = summarize(ds),
                     p = ds.split('-').map(Number),
@@ -412,35 +499,19 @@ $isCritical = $remaining <= 1;
 
                 if (s.holiday) {
                     h += '<p class="tc-note">Libur nasional: <b>' + esc(s.holiday) + '</b></p>';
+                } else if (!s.rows.length) {
+                    h += '<p class="tc-note">Belum ada data karyawan.</p>';
                 } else {
-                    h += '<p class="tc-note">Hadir <b>' + s.hadir + '</b> dari ' + s.expected + ' yang jadwal masuk' +
-                        (s.libur.length ? ' (' + s.libur.length + ' libur rutin)' : '') + '</p>';
-
-                    if (MAXLEAVE !== null) {
-                        h += '<p class="tc-note' + (s.full ? ' tc-warn' : '') + '">Cuti/izin ' + s.leaveCount + ' dari batas ' + MAXLEAVE + ' orang' +
-                            (s.full ? ' &mdash; sudah penuh, rawan bentrok' : '') + '</p>';
+                    if (s.rows.length > 1) {
+                        var all = s.rows.reduce(function(n, r) {
+                            return n + r.leaveCount;
+                        }, 0);
+                        h += '<p class="tc-note"><b>' + all + '</b> orang cuti/izin di ' + s.rows.length + ' tim</p>';
                     }
 
-                    DATA.types.forEach(function(t) {
-                        var arr = s.leave[t.id] || [];
-                        if (!arr.length) return;
-                        h += '<p class="tc-note"><span class="tc-pill" style="background:' + esc(t.color) + '">' + esc(t.name) + '</span>' + arr.map(nm).join(', ') + '</p>';
+                    s.rows.forEach(function(r) {
+                        h += teamBlock(r, s.rows.length > 1);
                     });
-
-                    if (s.pending.length) {
-                        h += '<p class="tc-note" style="color:#8392AB"><b>Menunggu persetujuan:</b> ' + s.pending.map(function(i) {
-                            var t = typeById[i.type];
-                            return nm(i.e) + (t ? ' (' + esc(t.name) + ')' : '');
-                        }).join(', ') + '</p>';
-                    }
-
-                    if (s.libur.length) {
-                        h += '<p class="tc-note"><b>Libur rutin:</b> ' + s.libur.map(nm).join(', ') + '</p>';
-                    }
-
-                    if (!s.leaveCount && !s.pending.length) {
-                        h += '<p class="tc-note">Tidak ada yang cuti atau izin.</p>';
-                    }
                 }
 
                 elDetail.innerHTML = h;
@@ -451,7 +522,11 @@ $isCritical = $remaining <= 1;
                 return '<span><i style="background:' + esc(t.color) + '"></i>' + esc(t.name) + '</span>';
             });
             lg.push('<span><i style="background:#adb5bd"></i>Menunggu persetujuan</span>');
-            if (MAXLEAVE !== null) lg.push('<span><i style="background:#F5365C"></i>Kuota cuti penuh</span>');
+            if (DATA.teams.some(function(t) {
+                    return t.max !== null && t.max > 0;
+                })) {
+                lg.push('<span><i style="background:#F5365C"></i>Kuota cuti penuh</span>');
+            }
             document.getElementById('tcLegend').innerHTML = lg.join('');
 
             elGrid.addEventListener('click', function(ev) {
@@ -478,6 +553,14 @@ $isCritical = $remaining <= 1;
                 }
                 renderGrid();
             });
+
+            if (elTeam) {
+                elTeam.addEventListener('change', function() {
+                    filterTeam = parseInt(elTeam.value, 10) || 0;
+                    renderGrid();
+                    showDay(selected);
+                });
+            }
 
             renderGrid();
             showDay(selected);
