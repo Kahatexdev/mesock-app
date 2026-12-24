@@ -168,10 +168,7 @@ $formAction = $isEdit
 
                 foreach ($brands as $brand):
                 ?>
-                    <option value="<?= esc($brand) ?>"
-                        <?= ($valBrand === $brand) ? 'selected' : '' ?>>
-                        <?= esc($brand) ?>
-                    </option>
+                    <option value="<?= esc($brand) ?>"><?= esc($brand) ?></option>
                 <?php endforeach; ?>
             </select>
             <div class="form-text">Digunakan pada kolom Jenis Mesin laporan Summary Audit Tension.</div>
