@@ -53,8 +53,7 @@ $formAction = $isEdit
                 placeholder="Contoh: 1, 2, 10"
                 value="<?= esc($valMachineNo) ?>"
                 <?= $isEdit ? '' : 'autofocus' ?>
-                required
-            >
+                required>
             <div class="form-text">Ketik nomor mesin saja (tanpa label CO/S).</div>
         </div>
 
@@ -68,8 +67,7 @@ $formAction = $isEdit
                             name="machine_status"
                             id="status_<?= esc($stVal) ?>"
                             value="<?= esc($stVal) ?>"
-                            <?= $valStatus === $stVal ? 'checked' : '' ?>
-                        >
+                            <?= $valStatus === $stVal ? 'checked' : '' ?>>
                         <label for="status_<?= esc($stVal) ?>"><?= esc($stLabel) ?></label>
                     </div>
                 <?php endforeach; ?>
@@ -90,8 +88,7 @@ $formAction = $isEdit
                             name="needle"
                             id="needle_<?= esc($needleOpt) ?>"
                             value="<?= esc($needleOpt) ?>"
-                            <?= $valNeedle === $needleOpt ? 'checked' : '' ?>
-                        >
+                            <?= $valNeedle === $needleOpt ? 'checked' : '' ?>>
                         <label for="needle_<?= esc($needleOpt) ?>"><?= esc($needleOpt) ?></label>
                     </div>
                 <?php endforeach; ?>
@@ -101,8 +98,7 @@ $formAction = $isEdit
                         name="needle"
                         id="needle_empty"
                         value=""
-                        <?= $valNeedle === '' && $isNonRunning ? 'checked' : '' ?>
-                    >
+                        <?= $valNeedle === '' && $isNonRunning ? 'checked' : '' ?>>
                     <label for="needle_empty">Kosong</label>
                 </div>
             </div>
@@ -117,8 +113,7 @@ $formAction = $isEdit
                         name="machine_type"
                         id="type_PLAIN"
                         value="PLAIN"
-                        <?= $valType === 'PLAIN' ? 'checked' : '' ?>
-                    >
+                        <?= $valType === 'PLAIN' ? 'checked' : '' ?>>
                     <label for="type_PLAIN">Plain</label>
                 </div>
                 <div class="pwa-radio-tile">
@@ -127,8 +122,7 @@ $formAction = $isEdit
                         name="machine_type"
                         id="type_TERRY"
                         value="TERRY"
-                        <?= $valType === 'TERRY' ? 'checked' : '' ?>
-                    >
+                        <?= $valType === 'TERRY' ? 'checked' : '' ?>>
                     <label for="type_TERRY">Terry</label>
                 </div>
                 <div class="pwa-radio-tile pwa-radio-tile-wide js-optional-tile <?= $isNonRunning ? '' : 'd-none' ?>">
@@ -137,8 +131,7 @@ $formAction = $isEdit
                         name="machine_type"
                         id="type_empty"
                         value=""
-                        <?= $valType === '' && $isNonRunning ? 'checked' : '' ?>
-                    >
+                        <?= $valType === '' && $isNonRunning ? 'checked' : '' ?>>
                     <label for="type_empty">Kosong / Tidak dipilih</label>
                 </div>
             </div>
@@ -146,7 +139,7 @@ $formAction = $isEdit
 
         <div class="mt-3 mb-0">
             <label class="form-label" for="machine_brand">Jenis / Merk Mesin (opsional)</label>
-            <input
+            <!-- <input
                 type="text"
                 name="machine_brand"
                 id="machine_brand"
@@ -154,7 +147,23 @@ $formAction = $isEdit
                 maxlength="50"
                 placeholder="Contoh: Lonati, Rosso"
                 value="<?= esc($valBrand) ?>"
-            >
+            > -->
+            <select
+                name="machine_brand"
+                id="machine_brand"
+                class="form-control pwa-control-contrast">
+                <option value="">-- Pilih Brand Mesin --</option>
+                <?php
+                $brands = ['Rosso', 'Lonati', 'Dakong', 'Aurora', 'Lonaknit'];
+
+                foreach ($brands as $brand):
+                ?>
+                    <option value="<?= esc($brand) ?>"
+                        <?= ($valBrand === $brand) ? 'selected' : '' ?>>
+                        <?= esc($brand) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
             <div class="form-text">Digunakan pada kolom Jenis Mesin laporan Summary Audit Tension.</div>
         </div>
     </div>
@@ -208,8 +217,7 @@ $formAction = $isEdit
                             class="form-control pwa-control-contrast"
                             maxlength="100"
                             placeholder="Contoh: 3/40"
-                            value="<?= esc((string) $rawItemVal) ?>"
-                        >
+                            value="<?= esc((string) $rawItemVal) ?>">
                     <?php else : ?>
                         <?php $strVal = (string) $rawItemVal; ?>
                         <div class="pwa-check-toggle-group" role="group" aria-label="<?= esc($item['label']) ?>">
@@ -220,8 +228,7 @@ $formAction = $isEdit
                                     name="results[<?= $itemId ?>]"
                                     id="check_<?= $itemId ?>_1"
                                     value="1"
-                                    <?= $strVal === '1' ? 'checked' : '' ?>
-                                >
+                                    <?= $strVal === '1' ? 'checked' : '' ?>>
                                 <label for="check_<?= $itemId ?>_1">v OK</label>
                             </div>
                             <div class="pwa-check-tile is-finding">
@@ -230,8 +237,7 @@ $formAction = $isEdit
                                     name="results[<?= $itemId ?>]"
                                     id="check_<?= $itemId ?>_0"
                                     value="0"
-                                    <?= $strVal === '0' ? 'checked' : '' ?>
-                                >
+                                    <?= $strVal === '0' ? 'checked' : '' ?>>
                                 <label for="check_<?= $itemId ?>_0">x Temuan</label>
                             </div>
                             <div class="pwa-check-tile is-empty">
@@ -240,8 +246,7 @@ $formAction = $isEdit
                                     name="results[<?= $itemId ?>]"
                                     id="check_<?= $itemId ?>_blank"
                                     value=""
-                                    <?= ($strVal !== '1' && $strVal !== '0') ? 'checked' : '' ?>
-                                >
+                                    <?= ($strVal !== '1' && $strVal !== '0') ? 'checked' : '' ?>>
                                 <label for="check_<?= $itemId ?>_blank">Kosong</label>
                             </div>
                         </div>
@@ -260,8 +265,7 @@ $formAction = $isEdit
                 id="keterangan"
                 class="form-control pwa-control-contrast"
                 rows="2"
-                placeholder="Contoh: Per tension lemah, ganti lilin..."
-            ><?= esc($valKeterangan) ?></textarea>
+                placeholder="Contoh: Per tension lemah, ganti lilin..."><?= esc($valKeterangan) ?></textarea>
         </div>
     </div>
 
@@ -305,8 +309,7 @@ $formAction = $isEdit
                                 name="delete_attachment_ids[]"
                                 value="<?= $attId ?>"
                                 class="js-existing-delete-cb"
-                                <?= $markedDel ? 'checked' : '' ?>
-                            >
+                                <?= $markedDel ? 'checked' : '' ?>>
                             <span><?= $markedDel ? 'Dihapus' : 'Hapus' ?></span>
                         </label>
                     </div>
@@ -320,22 +323,19 @@ $formAction = $isEdit
             id="attachmentsQueueInput"
             multiple
             accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
-            class="d-none"
-        >
+            class="d-none">
         <input
             type="file"
             id="cameraCaptureInput"
             accept="image/*"
             capture="environment"
-            class="d-none"
-        >
+            class="d-none">
         <input
             type="file"
             id="galleryFileInput"
             multiple
             accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
-            class="d-none"
-        >
+            class="d-none">
 
         <div class="pwa-att-actions">
             <button type="button" id="btnTakePhoto" class="btn btn-outline-secondary pwa-btn-contrast pwa-att-trigger">
@@ -364,434 +364,438 @@ $formAction = $isEdit
 
 <?= $this->section('scripts') ?>
 <script>
-(function () {
-    'use strict';
+    (function() {
+        'use strict';
 
-    var statusInputs = document.querySelectorAll('input[name="machine_status"]');
-    var optionalHint = document.getElementById('statusOptionalHint');
-    var optionalTiles = document.querySelectorAll('.js-optional-tile');
-    var needleReqPill = document.getElementById('needleReqPill');
-    var typeReqPill = document.getElementById('typeReqPill');
-    var markAllOkBtn = document.getElementById('markAllOkBtn');
+        var statusInputs = document.querySelectorAll('input[name="machine_status"]');
+        var optionalHint = document.getElementById('statusOptionalHint');
+        var optionalTiles = document.querySelectorAll('.js-optional-tile');
+        var needleReqPill = document.getElementById('needleReqPill');
+        var typeReqPill = document.getElementById('typeReqPill');
+        var markAllOkBtn = document.getElementById('markAllOkBtn');
 
-    function getSelectedStatus() {
-        for (var i = 0; i < statusInputs.length; i++) {
-            if (statusInputs[i].checked) {
-                return statusInputs[i].value;
+        function getSelectedStatus() {
+            for (var i = 0; i < statusInputs.length; i++) {
+                if (statusInputs[i].checked) {
+                    return statusInputs[i].value;
+                }
             }
-        }
-        return 'RUNNING';
-    }
-
-    function syncStatusUi() {
-        var status = getSelectedStatus();
-        var isNonRunning = status === 'CO' || status === 'STOP';
-
-        if (optionalHint) {
-            optionalHint.classList.toggle('d-none', !isNonRunning);
+            return 'RUNNING';
         }
 
-        optionalTiles.forEach(function (tile) {
-            tile.classList.toggle('d-none', !isNonRunning);
-            var radio = tile.querySelector('input[type="radio"]');
-            if (radio && !isNonRunning && radio.checked) {
-                radio.checked = false;
+        function syncStatusUi() {
+            var status = getSelectedStatus();
+            var isNonRunning = status === 'CO' || status === 'STOP';
+
+            if (optionalHint) {
+                optionalHint.classList.toggle('d-none', !isNonRunning);
             }
-        });
 
-        if (needleReqPill) {
-            needleReqPill.textContent = isNonRunning ? 'Opsional' : 'Wajib';
-            needleReqPill.classList.toggle('is-required', !isNonRunning);
-        }
-
-        if (typeReqPill) {
-            typeReqPill.textContent = isNonRunning ? 'Opsional' : 'Wajib';
-            typeReqPill.classList.toggle('is-required', !isNonRunning);
-        }
-    }
-
-    statusInputs.forEach(function (input) {
-        input.addEventListener('change', syncStatusUi);
-    });
-
-    if (markAllOkBtn) {
-        markAllOkBtn.addEventListener('click', function () {
-            var okRadios = document.querySelectorAll('.js-check-ok-radio');
-            okRadios.forEach(function (radio) {
-                radio.checked = true;
+            optionalTiles.forEach(function(tile) {
+                tile.classList.toggle('d-none', !isNonRunning);
+                var radio = tile.querySelector('input[type="radio"]');
+                if (radio && !isNonRunning && radio.checked) {
+                    radio.checked = false;
+                }
             });
-        });
-    }
 
-    var formEl = document.getElementById('auditMachineForm');
-    var queueInput = document.getElementById('attachmentsQueueInput');
-    var cameraInput = document.getElementById('cameraCaptureInput');
-    var galleryInput = document.getElementById('galleryFileInput');
-    var btnTakePhoto = document.getElementById('btnTakePhoto');
-    var btnPickFile = document.getElementById('btnPickFile');
-    var countBadge = document.getElementById('attCountBadge');
-    var clientAlert = document.getElementById('attClientAlert');
-    var queuedListEl = document.getElementById('queuedAttachmentList');
-    var existingDeleteCbs = document.querySelectorAll('.js-existing-delete-cb');
-
-    var MAX_ATT = 3;
-    var MAX_BYTES = 5 * 1024 * 1024;
-    var MAX_IMAGE_DIM = 1600;
-    var COMPRESS_QUALITY = 0.82;
-    var COMPRESS_THRESHOLD_BYTES = 300 * 1024;
-    var ALLOWED_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];
-    var COMPRESSIBLE_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
-    var queuedFiles = [];
-    var previewUrls = [];
-    var compressingCount = 0;
-    var submitButtons = formEl ? formEl.querySelectorAll('button[type="submit"]') : [];
-
-    function countKeptExisting() {
-        var kept = 0;
-        existingDeleteCbs.forEach(function (cb) {
-            if (!cb.checked) {
-                kept++;
-            }
-        });
-        return kept;
-    }
-
-    function showAttAlert(msg) {
-        if (!clientAlert) {
-            return;
-        }
-        if (!msg) {
-            clientAlert.textContent = '';
-            clientAlert.classList.add('d-none');
-            return;
-        }
-        clientAlert.textContent = msg;
-        clientAlert.classList.remove('d-none');
-    }
-
-    function syncFileInputQueue() {
-        if (!queueInput || typeof DataTransfer === 'undefined') {
-            return;
-        }
-        var dt = new DataTransfer();
-        queuedFiles.forEach(function (file) {
-            dt.items.add(file);
-        });
-        queueInput.files = dt.files;
-    }
-
-    function formatBytes(bytes) {
-        if (bytes >= 1048576) {
-            return (bytes / 1048576).toFixed(1) + ' MB';
-        }
-        return Math.max(1, Math.ceil(bytes / 1024)) + ' KB';
-    }
-
-    function renderAttachmentQueue() {
-        previewUrls.forEach(function (u) {
-            URL.revokeObjectURL(u);
-        });
-        previewUrls = [];
-
-        var total = countKeptExisting() + queuedFiles.length;
-        if (countBadge) {
-            countBadge.textContent = total + ' / ' + MAX_ATT;
-            countBadge.classList.toggle('is-invalid', total < 1 || total > MAX_ATT);
-        }
-
-        if (btnTakePhoto) {
-            btnTakePhoto.disabled = compressingCount > 0 || total >= MAX_ATT;
-        }
-        if (btnPickFile) {
-            btnPickFile.disabled = compressingCount > 0 || total >= MAX_ATT;
-        }
-        submitButtons.forEach(function (btn) {
-            btn.disabled = compressingCount > 0;
-        });
-
-        if (!queuedListEl) {
-            return;
-        }
-
-        queuedListEl.innerHTML = '';
-        if (queuedFiles.length === 0) {
-            queuedListEl.classList.add('d-none');
-            return;
-        }
-
-        queuedListEl.classList.remove('d-none');
-        queuedFiles.forEach(function (file, idx) {
-            var card = document.createElement('div');
-            card.className = 'pwa-att-item is-new';
-
-            if (file.type && file.type.indexOf('image/') === 0) {
-                var objUrl = URL.createObjectURL(file);
-                previewUrls.push(objUrl);
-                var img = document.createElement('img');
-                img.src = objUrl;
-                img.alt = file.name || 'Foto baru';
-                img.className = 'pwa-att-thumb';
-                card.appendChild(img);
-            } else {
-                var badge = document.createElement('div');
-                badge.className = 'pwa-att-file-badge';
-                badge.textContent = 'PDF';
-                card.appendChild(badge);
+            if (needleReqPill) {
+                needleReqPill.textContent = isNonRunning ? 'Opsional' : 'Wajib';
+                needleReqPill.classList.toggle('is-required', !isNonRunning);
             }
 
-            var meta = document.createElement('div');
-            meta.className = 'pwa-att-meta';
-            var nameSpan = document.createElement('span');
-            nameSpan.className = 'pwa-att-name';
-            nameSpan.textContent = file.name || 'Lampiran';
-            var sizeSpan = document.createElement('span');
-            sizeSpan.className = 'pwa-muted';
-            sizeSpan.textContent = formatBytes(file.size || 0);
-            meta.appendChild(nameSpan);
-            meta.appendChild(sizeSpan);
-            card.appendChild(meta);
+            if (typeReqPill) {
+                typeReqPill.textContent = isNonRunning ? 'Opsional' : 'Wajib';
+                typeReqPill.classList.toggle('is-required', !isNonRunning);
+            }
+        }
 
-            var rmBtn = document.createElement('button');
-            rmBtn.type = 'button';
-            rmBtn.className = 'btn btn-outline-danger pwa-btn-danger-contrast pwa-att-remove';
-            rmBtn.textContent = 'Hapus';
-            rmBtn.addEventListener('click', function () {
-                queuedFiles.splice(idx, 1);
+        statusInputs.forEach(function(input) {
+            input.addEventListener('change', syncStatusUi);
+        });
+
+        if (markAllOkBtn) {
+            markAllOkBtn.addEventListener('click', function() {
+                var okRadios = document.querySelectorAll('.js-check-ok-radio');
+                okRadios.forEach(function(radio) {
+                    radio.checked = true;
+                });
+            });
+        }
+
+        var formEl = document.getElementById('auditMachineForm');
+        var queueInput = document.getElementById('attachmentsQueueInput');
+        var cameraInput = document.getElementById('cameraCaptureInput');
+        var galleryInput = document.getElementById('galleryFileInput');
+        var btnTakePhoto = document.getElementById('btnTakePhoto');
+        var btnPickFile = document.getElementById('btnPickFile');
+        var countBadge = document.getElementById('attCountBadge');
+        var clientAlert = document.getElementById('attClientAlert');
+        var queuedListEl = document.getElementById('queuedAttachmentList');
+        var existingDeleteCbs = document.querySelectorAll('.js-existing-delete-cb');
+
+        var MAX_ATT = 3;
+        var MAX_BYTES = 5 * 1024 * 1024;
+        var MAX_IMAGE_DIM = 1600;
+        var COMPRESS_QUALITY = 0.82;
+        var COMPRESS_THRESHOLD_BYTES = 300 * 1024;
+        var ALLOWED_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];
+        var COMPRESSIBLE_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
+        var queuedFiles = [];
+        var previewUrls = [];
+        var compressingCount = 0;
+        var submitButtons = formEl ? formEl.querySelectorAll('button[type="submit"]') : [];
+
+        function countKeptExisting() {
+            var kept = 0;
+            existingDeleteCbs.forEach(function(cb) {
+                if (!cb.checked) {
+                    kept++;
+                }
+            });
+            return kept;
+        }
+
+        function showAttAlert(msg) {
+            if (!clientAlert) {
+                return;
+            }
+            if (!msg) {
+                clientAlert.textContent = '';
+                clientAlert.classList.add('d-none');
+                return;
+            }
+            clientAlert.textContent = msg;
+            clientAlert.classList.remove('d-none');
+        }
+
+        function syncFileInputQueue() {
+            if (!queueInput || typeof DataTransfer === 'undefined') {
+                return;
+            }
+            var dt = new DataTransfer();
+            queuedFiles.forEach(function(file) {
+                dt.items.add(file);
+            });
+            queueInput.files = dt.files;
+        }
+
+        function formatBytes(bytes) {
+            if (bytes >= 1048576) {
+                return (bytes / 1048576).toFixed(1) + ' MB';
+            }
+            return Math.max(1, Math.ceil(bytes / 1024)) + ' KB';
+        }
+
+        function renderAttachmentQueue() {
+            previewUrls.forEach(function(u) {
+                URL.revokeObjectURL(u);
+            });
+            previewUrls = [];
+
+            var total = countKeptExisting() + queuedFiles.length;
+            if (countBadge) {
+                countBadge.textContent = total + ' / ' + MAX_ATT;
+                countBadge.classList.toggle('is-invalid', total < 1 || total > MAX_ATT);
+            }
+
+            if (btnTakePhoto) {
+                btnTakePhoto.disabled = compressingCount > 0 || total >= MAX_ATT;
+            }
+            if (btnPickFile) {
+                btnPickFile.disabled = compressingCount > 0 || total >= MAX_ATT;
+            }
+            submitButtons.forEach(function(btn) {
+                btn.disabled = compressingCount > 0;
+            });
+
+            if (!queuedListEl) {
+                return;
+            }
+
+            queuedListEl.innerHTML = '';
+            if (queuedFiles.length === 0) {
+                queuedListEl.classList.add('d-none');
+                return;
+            }
+
+            queuedListEl.classList.remove('d-none');
+            queuedFiles.forEach(function(file, idx) {
+                var card = document.createElement('div');
+                card.className = 'pwa-att-item is-new';
+
+                if (file.type && file.type.indexOf('image/') === 0) {
+                    var objUrl = URL.createObjectURL(file);
+                    previewUrls.push(objUrl);
+                    var img = document.createElement('img');
+                    img.src = objUrl;
+                    img.alt = file.name || 'Foto baru';
+                    img.className = 'pwa-att-thumb';
+                    card.appendChild(img);
+                } else {
+                    var badge = document.createElement('div');
+                    badge.className = 'pwa-att-file-badge';
+                    badge.textContent = 'PDF';
+                    card.appendChild(badge);
+                }
+
+                var meta = document.createElement('div');
+                meta.className = 'pwa-att-meta';
+                var nameSpan = document.createElement('span');
+                nameSpan.className = 'pwa-att-name';
+                nameSpan.textContent = file.name || 'Lampiran';
+                var sizeSpan = document.createElement('span');
+                sizeSpan.className = 'pwa-muted';
+                sizeSpan.textContent = formatBytes(file.size || 0);
+                meta.appendChild(nameSpan);
+                meta.appendChild(sizeSpan);
+                card.appendChild(meta);
+
+                var rmBtn = document.createElement('button');
+                rmBtn.type = 'button';
+                rmBtn.className = 'btn btn-outline-danger pwa-btn-danger-contrast pwa-att-remove';
+                rmBtn.textContent = 'Hapus';
+                rmBtn.addEventListener('click', function() {
+                    queuedFiles.splice(idx, 1);
+                    syncFileInputQueue();
+                    showAttAlert('');
+                    renderAttachmentQueue();
+                });
+                card.appendChild(rmBtn);
+
+                queuedListEl.appendChild(card);
+            });
+        }
+
+        function isCompressibleImage(file) {
+            var mime = (file.type || '').toLowerCase();
+            if (mime === 'image/gif' || mime === 'image/svg+xml') {
+                return false;
+            }
+            if (mime.indexOf('image/') === 0) {
+                return true;
+            }
+            return mime === '' && /\.(jpe?g|png|webp|bmp)$/i.test(file.name || '');
+        }
+
+        function toJpegFileName(name) {
+            var base = (name || 'foto-audit').replace(/\.[^/.]+$/, '');
+            return (base || 'foto-audit') + '.jpg';
+        }
+
+        function loadImageSource(file) {
+            if (typeof createImageBitmap === 'function') {
+                return createImageBitmap(file).then(function(bitmap) {
+                    return {
+                        source: bitmap,
+                        width: bitmap.width,
+                        height: bitmap.height,
+                        cleanup: function() {
+                            bitmap.close();
+                        }
+                    };
+                }).catch(function() {
+                    return loadViaImgElement(file);
+                });
+            }
+            return loadViaImgElement(file);
+        }
+
+        function loadViaImgElement(file) {
+            return new Promise(function(resolve, reject) {
+                var url = URL.createObjectURL(file);
+                var img = new Image();
+                img.onload = function() {
+                    resolve({
+                        source: img,
+                        width: img.naturalWidth || img.width,
+                        height: img.naturalHeight || img.height,
+                        cleanup: function() {
+                            URL.revokeObjectURL(url);
+                        }
+                    });
+                };
+                img.onerror = function() {
+                    URL.revokeObjectURL(url);
+                    reject(new Error('decode failed'));
+                };
+                img.src = url;
+            });
+        }
+
+        function compressImageFile(file) {
+            var mime = (file.type || '').toLowerCase();
+            return loadImageSource(file).then(function(loaded) {
+                try {
+                    var srcW = loaded.width;
+                    var srcH = loaded.height;
+                    if (!srcW || !srcH) {
+                        throw new Error('invalid dimensions');
+                    }
+
+                    var scale = Math.min(1, MAX_IMAGE_DIM / Math.max(srcW, srcH));
+                    var isStandardWebMime = COMPRESSIBLE_MIMES.indexOf(mime) !== -1;
+
+                    // Lewati re-encode jika dimensi & ukuran sudah kecil dengan format standar
+                    if (scale === 1 && file.size <= COMPRESS_THRESHOLD_BYTES && isStandardWebMime) {
+                        return file;
+                    }
+
+                    var dstW = Math.max(1, Math.round(srcW * scale));
+                    var dstH = Math.max(1, Math.round(srcH * scale));
+                    var canvas = document.createElement('canvas');
+                    canvas.width = dstW;
+                    canvas.height = dstH;
+
+                    var ctx = canvas.getContext('2d');
+                    if (!ctx) {
+                        return file;
+                    }
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, dstW, dstH);
+                    ctx.drawImage(loaded.source, 0, 0, dstW, dstH);
+
+                    return new Promise(function(resolve, reject) {
+                        canvas.toBlob(function(blob) {
+                            if (!blob) {
+                                reject(new Error('toBlob failed'));
+                                return;
+                            }
+                            // Pakai file asli bila sudah standar, <= 5 MB, tidak di-resize, dan hasil kompres tidak lebih kecil
+                            if (scale === 1 && isStandardWebMime && file.size <= MAX_BYTES && blob.size >= file.size) {
+                                resolve(file);
+                                return;
+                            }
+                            resolve(new File([blob], toJpegFileName(file.name), {
+                                type: 'image/jpeg',
+                                lastModified: file.lastModified || Date.now()
+                            }));
+                        }, 'image/jpeg', COMPRESS_QUALITY);
+                    });
+                } finally {
+                    loaded.cleanup();
+                }
+            });
+        }
+
+        async function addCandidateFiles(fileList) {
+            if (!fileList || fileList.length === 0) {
+                return;
+            }
+
+            var files = Array.from(fileList);
+            var errors = [];
+            compressingCount++;
+            renderAttachmentQueue();
+            showAttAlert('Memproses / mengompres foto...');
+
+            try {
+                for (var i = 0; i < files.length; i++) {
+                    var file = files[i];
+                    var currentTotal = countKeptExisting() + queuedFiles.length;
+                    if (currentTotal >= MAX_ATT) {
+                        errors.push('Maksimal ' + MAX_ATT + ' lampiran per mesin.');
+                        break;
+                    }
+
+                    var processed = file;
+                    var origMime = (file.type || '').toLowerCase();
+
+                    if (isCompressibleImage(file)) {
+                        try {
+                            processed = await compressImageFile(file);
+                        } catch (err) {
+                            var origAllowed = (origMime !== '' && ALLOWED_MIMES.indexOf(origMime) !== -1) ||
+                                (origMime === '' && /\.(jpe?g|png|webp|gif|pdf)$/i.test(file.name || ''));
+                            if (!origAllowed || file.size > MAX_BYTES) {
+                                errors.push((file.name || 'Foto') + ': gagal diproses/dikompres.');
+                                continue;
+                            }
+                            processed = file;
+                        }
+                    }
+
+                    if (processed.size > MAX_BYTES) {
+                        errors.push((processed.name || 'File') + ' melebihi batas 5 MB.');
+                        continue;
+                    }
+
+                    var mime = (processed.type || '').toLowerCase();
+                    var extOk = /\.(jpe?g|png|webp|gif|pdf)$/i.test(processed.name || '');
+                    if ((mime !== '' && ALLOWED_MIMES.indexOf(mime) === -1) || (mime === '' && !extOk)) {
+                        errors.push((processed.name || 'File') + ': hanya mendukung JPG, PNG, WEBP, GIF, atau PDF.');
+                        continue;
+                    }
+
+                    if (countKeptExisting() + queuedFiles.length >= MAX_ATT) {
+                        errors.push('Maksimal ' + MAX_ATT + ' lampiran per mesin.');
+                        break;
+                    }
+
+                    queuedFiles.push(processed);
+                }
+            } finally {
+                compressingCount = Math.max(0, compressingCount - 1);
                 syncFileInputQueue();
+                renderAttachmentQueue();
+                showAttAlert(errors.length > 0 ? errors[0] : '');
+            }
+        }
+
+        if (btnTakePhoto && cameraInput) {
+            btnTakePhoto.addEventListener('click', function() {
+                cameraInput.value = '';
+                cameraInput.click();
+            });
+            cameraInput.addEventListener('change', function() {
+                addCandidateFiles(cameraInput.files);
+                cameraInput.value = '';
+            });
+        }
+
+        if (btnPickFile && galleryInput) {
+            btnPickFile.addEventListener('click', function() {
+                galleryInput.value = '';
+                galleryInput.click();
+            });
+            galleryInput.addEventListener('change', function() {
+                addCandidateFiles(galleryInput.files);
+                galleryInput.value = '';
+            });
+        }
+
+        existingDeleteCbs.forEach(function(cb) {
+            cb.addEventListener('change', function() {
+                var item = cb.closest('[data-existing-item]');
+                var labelSpan = cb.parentElement ? cb.parentElement.querySelector('span') : null;
+                if (item) {
+                    item.classList.toggle('is-marked-delete', cb.checked);
+                }
+                if (labelSpan) {
+                    labelSpan.textContent = cb.checked ? 'Dihapus' : 'Hapus';
+                }
                 showAttAlert('');
                 renderAttachmentQueue();
             });
-            card.appendChild(rmBtn);
-
-            queuedListEl.appendChild(card);
         });
-    }
 
-    function isCompressibleImage(file) {
-        var mime = (file.type || '').toLowerCase();
-        if (mime === 'image/gif' || mime === 'image/svg+xml') {
-            return false;
-        }
-        if (mime.indexOf('image/') === 0) {
-            return true;
-        }
-        return mime === '' && /\.(jpe?g|png|webp|bmp)$/i.test(file.name || '');
-    }
-
-    function toJpegFileName(name) {
-        var base = (name || 'foto-audit').replace(/\.[^/.]+$/, '');
-        return (base || 'foto-audit') + '.jpg';
-    }
-
-    function loadImageSource(file) {
-        if (typeof createImageBitmap === 'function') {
-            return createImageBitmap(file).then(function (bitmap) {
-                return {
-                    source: bitmap,
-                    width: bitmap.width,
-                    height: bitmap.height,
-                    cleanup: function () { bitmap.close(); }
-                };
-            }).catch(function () {
-                return loadViaImgElement(file);
+        if (formEl) {
+            formEl.addEventListener('submit', function(ev) {
+                if (compressingCount > 0) {
+                    ev.preventDefault();
+                    showAttAlert('Sedang mengompres foto, tunggu sebentar...');
+                    return;
+                }
+                var total = countKeptExisting() + queuedFiles.length;
+                if (total > MAX_ATT) {
+                    ev.preventDefault();
+                    showAttAlert('Maksimal ' + MAX_ATT + ' lampiran per mesin.');
+                }
             });
         }
-        return loadViaImgElement(file);
-    }
 
-    function loadViaImgElement(file) {
-        return new Promise(function (resolve, reject) {
-            var url = URL.createObjectURL(file);
-            var img = new Image();
-            img.onload = function () {
-                resolve({
-                    source: img,
-                    width: img.naturalWidth || img.width,
-                    height: img.naturalHeight || img.height,
-                    cleanup: function () { URL.revokeObjectURL(url); }
-                });
-            };
-            img.onerror = function () {
-                URL.revokeObjectURL(url);
-                reject(new Error('decode failed'));
-            };
-            img.src = url;
-        });
-    }
-
-    function compressImageFile(file) {
-        var mime = (file.type || '').toLowerCase();
-        return loadImageSource(file).then(function (loaded) {
-            try {
-                var srcW = loaded.width;
-                var srcH = loaded.height;
-                if (!srcW || !srcH) {
-                    throw new Error('invalid dimensions');
-                }
-
-                var scale = Math.min(1, MAX_IMAGE_DIM / Math.max(srcW, srcH));
-                var isStandardWebMime = COMPRESSIBLE_MIMES.indexOf(mime) !== -1;
-
-                // Lewati re-encode jika dimensi & ukuran sudah kecil dengan format standar
-                if (scale === 1 && file.size <= COMPRESS_THRESHOLD_BYTES && isStandardWebMime) {
-                    return file;
-                }
-
-                var dstW = Math.max(1, Math.round(srcW * scale));
-                var dstH = Math.max(1, Math.round(srcH * scale));
-                var canvas = document.createElement('canvas');
-                canvas.width = dstW;
-                canvas.height = dstH;
-
-                var ctx = canvas.getContext('2d');
-                if (!ctx) {
-                    return file;
-                }
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(0, 0, dstW, dstH);
-                ctx.drawImage(loaded.source, 0, 0, dstW, dstH);
-
-                return new Promise(function (resolve, reject) {
-                    canvas.toBlob(function (blob) {
-                        if (!blob) {
-                            reject(new Error('toBlob failed'));
-                            return;
-                        }
-                        // Pakai file asli bila sudah standar, <= 5 MB, tidak di-resize, dan hasil kompres tidak lebih kecil
-                        if (scale === 1 && isStandardWebMime && file.size <= MAX_BYTES && blob.size >= file.size) {
-                            resolve(file);
-                            return;
-                        }
-                        resolve(new File([blob], toJpegFileName(file.name), {
-                            type: 'image/jpeg',
-                            lastModified: file.lastModified || Date.now()
-                        }));
-                    }, 'image/jpeg', COMPRESS_QUALITY);
-                });
-            } finally {
-                loaded.cleanup();
-            }
-        });
-    }
-
-    async function addCandidateFiles(fileList) {
-        if (!fileList || fileList.length === 0) {
-            return;
-        }
-
-        var files = Array.from(fileList);
-        var errors = [];
-        compressingCount++;
+        syncStatusUi();
         renderAttachmentQueue();
-        showAttAlert('Memproses / mengompres foto...');
-
-        try {
-            for (var i = 0; i < files.length; i++) {
-                var file = files[i];
-                var currentTotal = countKeptExisting() + queuedFiles.length;
-                if (currentTotal >= MAX_ATT) {
-                    errors.push('Maksimal ' + MAX_ATT + ' lampiran per mesin.');
-                    break;
-                }
-
-                var processed = file;
-                var origMime = (file.type || '').toLowerCase();
-
-                if (isCompressibleImage(file)) {
-                    try {
-                        processed = await compressImageFile(file);
-                    } catch (err) {
-                        var origAllowed = (origMime !== '' && ALLOWED_MIMES.indexOf(origMime) !== -1)
-                            || (origMime === '' && /\.(jpe?g|png|webp|gif|pdf)$/i.test(file.name || ''));
-                        if (!origAllowed || file.size > MAX_BYTES) {
-                            errors.push((file.name || 'Foto') + ': gagal diproses/dikompres.');
-                            continue;
-                        }
-                        processed = file;
-                    }
-                }
-
-                if (processed.size > MAX_BYTES) {
-                    errors.push((processed.name || 'File') + ' melebihi batas 5 MB.');
-                    continue;
-                }
-
-                var mime = (processed.type || '').toLowerCase();
-                var extOk = /\.(jpe?g|png|webp|gif|pdf)$/i.test(processed.name || '');
-                if ((mime !== '' && ALLOWED_MIMES.indexOf(mime) === -1) || (mime === '' && !extOk)) {
-                    errors.push((processed.name || 'File') + ': hanya mendukung JPG, PNG, WEBP, GIF, atau PDF.');
-                    continue;
-                }
-
-                if (countKeptExisting() + queuedFiles.length >= MAX_ATT) {
-                    errors.push('Maksimal ' + MAX_ATT + ' lampiran per mesin.');
-                    break;
-                }
-
-                queuedFiles.push(processed);
-            }
-        } finally {
-            compressingCount = Math.max(0, compressingCount - 1);
-            syncFileInputQueue();
-            renderAttachmentQueue();
-            showAttAlert(errors.length > 0 ? errors[0] : '');
-        }
-    }
-
-    if (btnTakePhoto && cameraInput) {
-        btnTakePhoto.addEventListener('click', function () {
-            cameraInput.value = '';
-            cameraInput.click();
-        });
-        cameraInput.addEventListener('change', function () {
-            addCandidateFiles(cameraInput.files);
-            cameraInput.value = '';
-        });
-    }
-
-    if (btnPickFile && galleryInput) {
-        btnPickFile.addEventListener('click', function () {
-            galleryInput.value = '';
-            galleryInput.click();
-        });
-        galleryInput.addEventListener('change', function () {
-            addCandidateFiles(galleryInput.files);
-            galleryInput.value = '';
-        });
-    }
-
-    existingDeleteCbs.forEach(function (cb) {
-        cb.addEventListener('change', function () {
-            var item = cb.closest('[data-existing-item]');
-            var labelSpan = cb.parentElement ? cb.parentElement.querySelector('span') : null;
-            if (item) {
-                item.classList.toggle('is-marked-delete', cb.checked);
-            }
-            if (labelSpan) {
-                labelSpan.textContent = cb.checked ? 'Dihapus' : 'Hapus';
-            }
-            showAttAlert('');
-            renderAttachmentQueue();
-        });
-    });
-
-    if (formEl) {
-        formEl.addEventListener('submit', function (ev) {
-            if (compressingCount > 0) {
-                ev.preventDefault();
-                showAttAlert('Sedang mengompres foto, tunggu sebentar...');
-                return;
-            }
-            var total = countKeptExisting() + queuedFiles.length;
-            if (total > MAX_ATT) {
-                ev.preventDefault();
-                showAttAlert('Maksimal ' + MAX_ATT + ' lampiran per mesin.');
-            }
-        });
-    }
-
-    syncStatusUi();
-    renderAttachmentQueue();
-})();
+    })();
 </script>
 <?= $this->endSection() ?>
