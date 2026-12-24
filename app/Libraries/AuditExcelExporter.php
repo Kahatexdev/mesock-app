@@ -138,9 +138,10 @@ class AuditExcelExporter
     ): array {
         $columns      = AuditSessionService::resolveColumnsForSession($session);
         $sessionId    = (int) ($session['id'] ?? 0);
+        $area    = $session['area_code'];
         $entries      = $sessionId > 0 ? $entryModel->getOrderedForSession($sessionId) : [];
         $resultMap    = $sessionId > 0 ? $resultModel->getMapForSession($sessionId) : [];
-        $lastColIndex = 4 + count($columns);
+        $lastColIndex = 5 + count($columns);
         $lastCol      = Coordinate::stringFromColumnIndex($lastColIndex);
 
         self::writeTitleAndMeta($sheet, $session, $lastCol);
@@ -152,7 +153,8 @@ class AuditExcelExporter
             $entries,
             $resultMap,
             $lastCol,
-            $lastColIndex
+            $lastColIndex,
+            $area
         );
 
         // [DIUBAH] Ambil lastRow dari array.
@@ -218,13 +220,17 @@ class AuditExcelExporter
         $sheet->setCellValueExplicit('A3', 'No Mc', DataType::TYPE_STRING);
         $sheet->mergeCells('A3:A4');
 
-        $sheet->setCellValueExplicit('B3', 'Jarum', DataType::TYPE_STRING);
+        $sheet->setCellValueExplicit('B3', 'Tipe MC', DataType::TYPE_STRING);
         $sheet->mergeCells('B3:B4');
 
-        $sheet->setCellValueExplicit('C3', 'Jenis', DataType::TYPE_STRING);
+        $sheet->setCellValueExplicit('C3', 'Jarum', DataType::TYPE_STRING);
         $sheet->mergeCells('C3:C4');
 
-        $colIdx = 4;
+        $sheet->setCellValueExplicit('D3', 'Jenis', DataType::TYPE_STRING);
+        $sheet->mergeCells('D3:D4');
+
+
+        $colIdx = 5;
         foreach (self::groupContiguousColumns($columns) as $group) {
             $count = count($group['items']);
 
@@ -249,6 +255,7 @@ class AuditExcelExporter
 
             $colIdx += $count;
         }
+
 
         $ketCol = Coordinate::stringFromColumnIndex($lastColIndex);
         $sheet->setCellValueExplicit("{$ketCol}3", 'Keterangan', DataType::TYPE_STRING);
@@ -281,12 +288,22 @@ class AuditExcelExporter
         array $entries,
         array $resultMap,
         string $lastCol,
-        int $lastColIndex
+        int $lastColIndex,
+        string $area = ''
     ): array {
 
         // [BARU] Variabel penghitung mesin
         $totalMesinBagus      = 0;
         $totalMesinBermasalah = 0;
+
+        if ($area === '' && !empty($entries)) {
+            $area = (string) ($entries[0]['area'] ?? '');
+        }
+
+        $area = strtoupper(trim($area));
+
+        // Area khusus
+        $isSpecialArea = in_array($area, ['KK9D', 'KK8D'], true);
 
         if ($entries === []) {
             // [DIUBAH] Sebelumnya return 4
@@ -306,11 +323,60 @@ class AuditExcelExporter
 
             $entryId      = (int) ($entry['id'] ?? 0);
             $entryResults = $resultMap[$entryId] ?? [];
+
             $allV = count($columns) > 0;
             $hasX = false;  //Pengecekan apakah mesin memiliki X
 
+            // Checklist wajib khusus KK9D & KK8D
+            $tipeMC = strtoupper(trim((string) ($entry['machine_brand'] ?? '')));
+            $checklistWajib = [];
+
+
+            if ($isSpecialArea) {
+                if (str_contains($tipeMC, 'ROSSO')) {
+                    $checklistWajib = [
+                        'kaki',
+                        'latch & hook',
+                    ];
+                } elseif (str_contains($tipeMC, 'AURORA')) {
+                    $checklistWajib = [
+                        'positive detector',
+                        'back detector',
+                        'left detector',
+                    ];
+                } elseif (str_contains($tipeMC, 'LONATI')) {
+                    $checklistWajib = [
+                        'first',
+                        'second',
+                        'heel + toe',
+                    ];
+                }
+
+                // CHECKLIST UMUM UNTUK SEMUA BRAND
+                $checklistUmum = [
+                    'rubber',
+                    'face yarn',
+                    'back yarn',
+                    'design',
+                    'suction',
+                ];
+
+                // Gabungkan checklist khusus + umum
+                $checklistWajib = array_merge(
+                    $checklistWajib,
+                    $checklistUmum
+                );
+
+                if (count($checklistWajib) === 5) {
+                    // Hanya checklist umum yang ditemukan,
+                    // berarti brand tidak dikenali.
+                    $allV = false;
+                }
+            }
+
+            $requiredFound = 0;
             foreach ($columns as $offset => $col) {
-                $colLetter = Coordinate::stringFromColumnIndex(4 + $offset);
+                $colLetter = Coordinate::stringFromColumnIndex(5 + $offset);
                 $itemId    = (int) ($col['checklist_item_id'] ?? 0);
                 $inputType = strtoupper((string) ($col['input_type'] ?? 'CHECK'));
                 $res       = $entryResults[$itemId] ?? null;
@@ -334,17 +400,42 @@ class AuditExcelExporter
 
                 $sheet->setCellValueExplicit("{$colLetter}{$rowNum}", $cellVal, DataType::TYPE_STRING);
 
-                // Hanya index 0 sampai 6 yang dihitung untuk status mesin
-                if ($offset <= 6) {
-                    if ($cellVal !== 'v') {
-                        $allV = false;
-                    }
+                // PERHITUNGAN MESIN BAGUS & BERMASALAH
+                if ($isSpecialArea) {
 
-                    if ($cellVal === 'x') {
-                        $hasX = true;
+                    // Ambil nama checklist
+                    $label = strtolower(
+                        trim((string) ($col['label'] ?? ''))
+                    );
+
+                    // Cek apakah checklist wajib untuk tipe MC
+                    $isRequired = in_array(
+                        $label,
+                        $checklistWajib,
+                        true
+                    );
+
+                    if ($isRequired) {
+                        $requiredFound++;
+                        if ($cellVal !== 'v') {
+                            $allV = false;
+                        }
+                        if ($cellVal === 'x') {
+                            $hasX = true;
+                        }
+                    }
+                } else {
+                    if ($offset <= 6) {
+                        if ($cellVal !== 'v') {
+                            $allV = false;
+                        }
+                        if ($cellVal === 'x') {
+                            $hasX = true;
+                        }
                     }
                 }
 
+                // WARNA MERAH UNTUK X
                 if ($cellVal === 'x') {
                     // Tandai mesin bermasalah
                     $hasX = true;
@@ -358,6 +449,10 @@ class AuditExcelExporter
                 }
             }
 
+            // Pastikan checklist wajib benar-benar ditemukan
+            if ($isSpecialArea && $requiredFound === 0) {
+                $allV = false;
+            }
             //HITUNG TOTAL MESIN
             if ($allV) {
                 $totalMesinBagus++;
@@ -395,7 +490,7 @@ class AuditExcelExporter
         $totalRow    = $rowNum;
 
         // Label TOTAL MASALAH
-        $sheet->mergeCells("A{$totalRow}:C{$totalRow}");
+        $sheet->mergeCells("A{$totalRow}:D{$totalRow}");
         $sheet->setCellValue("A{$totalRow}", 'TOTAL MASALAH');
 
         // Hitung jumlah X pada setiap kolom checklist
@@ -657,14 +752,16 @@ class AuditExcelExporter
 
         $sheet->setCellValueExplicit("A{$rowNum}", $displayMachineNo, DataType::TYPE_STRING);
 
+        $sheet->setCellValueExplicit("B{$rowNum}", $entry['machine_brand'], DataType::TYPE_STRING);
+
         $needle = (string) ($entry['needle'] ?? '');
         if ($needle !== '') {
-            $sheet->setCellValue("B{$rowNum}", is_numeric($needle) ? (int) $needle : $needle);
+            $sheet->setCellValue("C{$rowNum}", is_numeric($needle) ? (int) $needle : $needle);
         } else {
-            $sheet->setCellValueExplicit("B{$rowNum}", '', DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("C{$rowNum}", '', DataType::TYPE_STRING);
         }
 
-        $sheet->setCellValueExplicit("C{$rowNum}", (string) ($entry['machine_type'] ?? ''), DataType::TYPE_STRING);
+        $sheet->setCellValueExplicit("D{$rowNum}", (string) ($entry['machine_type'] ?? ''), DataType::TYPE_STRING);
     }
 
     /**
