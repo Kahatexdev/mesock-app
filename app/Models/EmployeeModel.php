@@ -122,7 +122,7 @@ class EmployeeModel extends Model
 
         $rows = $builder->get()->getResultArray();
 
-        $data = array_map(static fn (array $row): array => [
+        $data = array_map(static fn(array $row): array => [
             'id'             => (int) $row['id'],
             'name'           => $row['name'] ?? '-',
             'nik'            => $row['nik'] ?: '-',
@@ -146,6 +146,46 @@ class EmployeeModel extends Model
     /**
      * Upsert data karyawan dari payload HRS (atau fallback lokal).
      */
+    public static function normalizeName(string $name): string
+    {
+        $name = mb_strtolower(explode('/', $name)[0]);      // buang suffix "/WR", "/KR"
+        $name = preg_replace('/[^a-z ]/u', '', $name);
+        return trim(preg_replace('/\s+/', ' ', $name));
+    }
+
+    /**
+     * Cari baris manual (NIK kosong) dengan nama persis sama.
+     * Hanya dipakai kalau cocoknya TEPAT 1, kalau ambigu jangan ditebak.
+     */
+    private function findUnlinkedByName(string $name): ?array
+    {
+        $key = self::normalizeName($name);
+
+        if ($key === '') {
+            return null;
+        }
+
+        $found = [];
+
+        $candidates = $this->groupStart()
+            ->where('nik IS NULL', null, false)
+            ->orWhere('nik', '')
+            ->groupEnd()
+            ->findAll();
+
+        foreach ($candidates as $row) {
+            if (self::normalizeName((string) $row['name']) === $key) {
+                $found[] = $row;
+            }
+        }
+
+        return count($found) === 1 ? $found[0] : null;
+    }
+
+    /**
+     * Upsert dari HRS. Aturan: data yang diatur admin (nama, tim, hari libur) TIDAK PERNAH ditimpa.
+     * HRS cuma boleh ngisi yang masih kosong + data milik HRS (NIK, tgl lahir, shift, dll).
+     */
     public function upsertFromHrs(array $payload): array
     {
         $nik = trim((string) ($payload['nik'] ?? ''));
@@ -154,19 +194,26 @@ class EmployeeModel extends Model
             throw new \InvalidArgumentException('NIK karyawan kosong.');
         }
 
+        $payloadName = trim((string) ($payload['nama_karyawan'] ?? $payload['name'] ?? ''));
+
+        // 1) cocokkan via NIK, 2) kalau belum ada, "adopsi" baris manual yang namanya sama persis
         $existing = $this->where('nik', $nik)->first();
 
-        $name = trim((string) ($payload['nama_karyawan'] ?? $payload['name'] ?? ($existing['name'] ?? '')));
-
-        if ($name === '') {
-            $name = $existing['name'] ?? $nik;
+        if (! $existing && $payloadName !== '') {
+            $existing = $this->findUnlinkedByName($payloadName);
         }
 
-        $data = [
-            'nik'       => $nik,
-            'name'      => $name,
-            'is_active' => 1,
-        ];
+        $data = ['nik' => $nik];
+
+        // nama: pakai nama yang sudah ada (diatur admin), HRS cuma buat baris baru
+        if ($existing) {
+            if (trim((string) $existing['name']) === '') {
+                $data['name'] = $payloadName !== '' ? $payloadName : $nik;
+            }
+        } else {
+            $data['name']      = $payloadName !== '' ? $payloadName : $nik;
+            $data['is_active'] = 1;
+        }
 
         $hrsEmployeeId = trim((string) ($payload['id_karyawan'] ?? $payload['hrs_employee_id'] ?? ''));
         if ($hrsEmployeeId !== '') {
@@ -181,15 +228,11 @@ class EmployeeModel extends Model
         $birthDate = $this->parseValidYmd($payload['tgl_lahir'] ?? $payload['birth_date'] ?? null);
         if ($birthDate !== null) {
             $data['birth_date'] = $birthDate;
-        } elseif (trim((string) ($payload['tgl_lahir'] ?? $payload['birth_date'] ?? '')) !== '') {
-            log_message('warning', 'Tanggal lahir HRS tidak valid dilewati untuk NIK {nik}', ['nik' => $nik]);
         }
 
         $hireDate = $this->parseValidYmd($payload['tanggal_masuk'] ?? $payload['hire_date'] ?? null);
         if ($hireDate !== null) {
             $data['hire_date'] = $hireDate;
-        } elseif (trim((string) ($payload['tanggal_masuk'] ?? $payload['hire_date'] ?? '')) !== '') {
-            log_message('warning', 'Tanggal masuk HRS tidak valid dilewati untuk NIK {nik}', ['nik' => $nik]);
         }
 
         $shift = trim((string) ($payload['shift'] ?? ''));
@@ -203,28 +246,33 @@ class EmployeeModel extends Model
             $data['is_active'] = (int) $payload['is_active'];
         }
 
-        // Jangan ubah team_id karyawan yang sudah ada; tim dikelola manual di master/employees.
-        if (! $existing) {
-            if (array_key_exists('team_id', $payload)) {
-                $data['team_id'] = $payload['team_id'] !== null ? (int) $payload['team_id'] : null;
-            } elseif (array_key_exists('nama_bagian', $payload)) {
-                $data['team_id'] = $this->resolveTeamId((string) $payload['nama_bagian']);
-            }
+        // TIM: cuma diisi kalau masih kosong. Tidak pernah menimpa yang sudah diatur admin.
+        $teamFromHrs = null;
+        if (array_key_exists('team_id', $payload)) {
+            $teamFromHrs = $payload['team_id'] !== null ? (int) $payload['team_id'] : null;
+        } elseif (array_key_exists('nama_bagian', $payload)) {
+            $teamFromHrs = $this->resolveTeamId((string) $payload['nama_bagian']);
         }
 
+        if ($teamFromHrs !== null && (! $existing || empty($existing['team_id']))) {
+            $data['team_id'] = $teamFromHrs;
+        }
+
+        // HARI LIBUR: sama, cuma isi kalau masih kosong (NULL)
+        $off = null;
         if (array_key_exists('weekly_off_day', $payload)) {
-            $data['weekly_off_day'] = $payload['weekly_off_day'] !== null ? (int) $payload['weekly_off_day'] : null;
+            $off = $payload['weekly_off_day'] !== null ? (int) $payload['weekly_off_day'] : null;
         } elseif (array_key_exists('libur', $payload)) {
-            $weeklyOffDay = $this->mapWeeklyOffDay((string) $payload['libur']);
-            if ($weeklyOffDay !== null || ! $existing) {
-                $data['weekly_off_day'] = $weeklyOffDay;
-            }
+            $off = $this->mapWeeklyOffDay((string) $payload['libur']);
+        }
+
+        if ($off !== null && (! $existing || $existing['weekly_off_day'] === null)) {
+            $data['weekly_off_day'] = $off;
         }
 
         $data['hrs_synced_at'] = date('Y-m-d H:i:s');
 
         if ($existing) {
-            // Isi primary key agar placeholder {id} pada aturan is_unique terisi.
             $data['id'] = $existing['id'];
 
             if (! $this->update($existing['id'], $data)) {

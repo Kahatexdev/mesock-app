@@ -4,6 +4,7 @@ namespace App\Libraries;
 
 use App\Models\UserProfileModel;
 use CodeIgniter\Shield\Entities\User;
+use App\Models\EmployeeModel;
 
 class EmployeeProvisioner
 {
@@ -56,22 +57,37 @@ class EmployeeProvisioner
 
         $profileModel = new UserProfileModel();
         $profile      = $profileModel->where('user_id', $user->id)->first();
-
-        $profileData = [
-            'user_id'     => $user->id,
-            'employee_id' => $nik,
-            'team_id'     => $employee['team_id'] !== null ? (int) $employee['team_id'] : null,
-            'fullname'    => $employee['name'],
-            'is_active'   => $isActive ? 1 : 0,
-        ];
+        $employeeTeam = ! empty($employee['team_id']) ? (int) $employee['team_id'] : null;
 
         if ($profile) {
-            $profileData['id'] = $profile['id'];
+            // JANGAN timpa team_id / fullname yang sudah diatur admin di User & Akses.
+            $update = [
+                'id'          => $profile['id'],
+                'user_id'     => $user->id,
+                'employee_id' => $nik,
+                'is_active'   => $isActive ? 1 : 0,
+            ];
 
-            if (! $profileModel->update($profile['id'], $profileData)) {
+            // isi cuma kalau masih kosong
+            if (empty($profile['team_id']) && $employeeTeam !== null) {
+                $update['team_id'] = $employeeTeam;
+            }
+
+            if (! $profileModel->update($profile['id'], $update)) {
                 throw new \RuntimeException('Gagal memperbarui profil user.');
             }
-        } elseif (! $profileModel->insert($profileData)) {
+
+            // arah sebaliknya: employee belum punya tim tapi akunnya sudah
+            if (empty($employee['team_id']) && ! empty($profile['team_id']) && ! empty($employee['id'])) {
+                (new EmployeeModel())->update((int) $employee['id'], ['team_id' => (int) $profile['team_id']]);
+            }
+        } elseif (! $profileModel->insert([
+            'user_id'     => $user->id,
+            'employee_id' => $nik,
+            'team_id'     => $employeeTeam,
+            'fullname'    => $employee['name'],
+            'is_active'   => $isActive ? 1 : 0,
+        ])) {
             throw new \RuntimeException('Gagal membuat profil user.');
         }
 
