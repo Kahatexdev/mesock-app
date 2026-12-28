@@ -495,7 +495,7 @@ class AuditExcelExporter
 
         // Hitung jumlah X pada setiap kolom checklist
         foreach ($columns as $offset => $col) {
-            $colLetter = Coordinate::stringFromColumnIndex(4 + $offset);
+            $colLetter = Coordinate::stringFromColumnIndex(5 + $offset);
             $inputType = strtoupper((string) ($col['input_type'] ?? 'CHECK'));
 
             if ($inputType !== 'TEXT') {
